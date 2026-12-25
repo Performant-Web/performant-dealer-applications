@@ -1,0 +1,254 @@
+# SPEC: Performant Dealer Applications
+
+<!-- This file moves to a public repo. Facts about other plugins only: nothing about the companies behind them, and nothing about our plans. -->
+
+| Field | Value |
+| --- | --- |
+| Slug | `performant-dealer-applications` (free on WordPress.org: yes, checked 2026-12-25; recheck before submission) |
+| Status | draft |
+| Category | store-operations |
+| Last updated | 2026-12-25 |
+| Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce 9.0 or later (factory `research/PRODUCTION_PROFILE.md` floors; the developer confirms the WooCommerce floor, §15 1) |
+| Research | factory `research/performant-dealer-applications.md` (figures of 2026-12-25) |
+| Prefix | `perfda_` (options, hooks, meta, table, shortcode, block namespace); namespace `Performant\DealerApplications`. Searched `specs/` on 2026-12-25: unused by any other spec |
+
+## 1. One-liner
+
+A become-a-dealer form for WooCommerce. You approve or decline each application, and approval gives the customer a trade role.
+
+(124 characters.)
+
+## 2. The problem and who has it
+
+A store that sells to dealers, contractors or distributors wants to vet them before they see trade terms. The free approval tools are either general WordPress sign-up approval or part of large wholesale suites, and the useful parts of those suites (spam checks, approval from an email) are held back for paid plans.
+
+| User | Job they hire it for | How they'll judge it |
+| --- | --- | --- |
+| Store owner or manager | See who applied, approve or decline in one list | New applications arrive by email; one click approves; the customer gets the trade role |
+| Applicant | Ask to become a dealer and hear back | A short form; an email with the answer; a way to set a password |
+| Site developer | Gate trade prices, pay on account or quantity rules by role | A role and two documented filters; no spam in the list; works on a cached page |
+
+## 3. Evidence: the pains we fix
+
+| # | Pain (their words) | Source links | Our answer |
+| --- | --- | --- | --- |
+| P1 | "Emails not working" | [New User Approve 1-star reviews](https://wordpress.org/support/plugin/new-user-approve/reviews/?filter=1) | Emails go through the site's own mail; a failed send is shown on the application (F4) |
+| P2 | "Not enough information to verify new applications" | [New User Approve reviews](https://wordpress.org/support/plugin/new-user-approve/reviews/) | The form asks for name, company, email, phone and a message; all are shown in the list (F1, F3) |
+| P3 | "Buggy with No Support"; "No longer supported" | same reviews | Small scope; the Copy diagnostics block (CORE C8) for support |
+| P4 | Scripts on every page of the site | [WooCommerce Wholesale Prices 1-star reviews](https://wordpress.org/support/plugin/woocommerce-wholesale-prices/reviews/?filter=1) | Nothing loads off the page that holds the form (§10) |
+| P5 | Spam and bots on a public form (a magnet for fake sign-ups); a captcha or spam check held back for a paid plan | [Whols plugin page](https://wordpress.org/plugins/whols/) lists reCAPTCHA as Premium | Honeypot, time check and rate limit in the free plugin, no outside service, working on cached pages (F2) |
+
+## 4. Competitors and our angle
+
+Figures from the factory research of 2026-12-25 (WordPress.org API). Feature rows come from the plugins' readmes and were not re-read on the plugin pages for this draft; the developer reads them before the first release (§15, 2).
+
+| Plugin | Active installs | Last updated | Rating | Does well | Falls short |
+| --- | --- | --- | --- | --- | --- |
+| [New User Approve](https://wordpress.org/plugins/new-user-approve/) | 20,000+ | 2026-12-10 | 86% (131) | Approves any WordPress sign-up | Not store-aware; 14 one-star reviews cite email and support |
+| [B2BKing](https://wordpress.org/plugins/b2bking-wholesale-for-woocommerce/) | 10,000+ | 2026-12-24 | 98% (113) | Approvals and a B2B suite in the free version | A whole suite: pricing, tax exemption, groups; custom registration fields are in its premium version |
+| [Whols](https://wordpress.org/plugins/whols/) | 3,000+ | 2026-12-20 | 100% (14) | Customers can request to become wholesalers | File upload, reCAPTCHA, approval from an email and auto-approve are in its premium version |
+| [WholesaleX](https://wordpress.org/plugins/wholesalex/) | 2,000+ | 2026-12-14 | 100% (70) | Approval settings per role | Bundled with pricing; sub-accounts and some emails are in its premium version |
+
+**Our angle in one sentence:** the smallest plugin that only does "apply, review, approve" for a store, with spam protection and privacy tools built in and free.
+
+| Their free version | Ours (v0.1 / later / not doing) | Where |
+| --- | --- | --- |
+| Registration or request form for wholesale customers | v0.1 (shortcode and block) | F1 |
+| Manual approval or rejection by the owner | v0.1 | F3 |
+| Role assigned on approval | v0.1, from the owner's list of trade roles | F3, F5 |
+| Emails to the owner and the customer | v0.1 | F4 |
+| Spam protection | v0.1: honeypot, time check, rate limit (reCAPTCHA is not used: it is an outside service) | F2 |
+| Extra form fields beyond the basics | later | §7 |
+| File upload (business licence) | later | §7 |
+| Approve by a link in the email | later | §7 |
+| Auto-approve | not doing in v0.1 | §7 |
+| Pricing, tax exemption, groups | not doing: other plugins | §7 |
+
+## 5. Search keywords
+
+| Field | Value |
+| --- | --- |
+| Head keyword phrase (in the name) | dealer application ("for WooCommerce" suffix per NAMING.md) |
+| Tags (up to 5) | wholesale, b2b, dealer, application form, user approval |
+| Other phrases for the readme | become a dealer, wholesale registration, trade account application, approve customers |
+
+Chosen from the competitors' names and the research's seed phrases (volumes not measured).
+
+## 6. Must never
+
+1. Send applicant data, or anything else, to an outside service or captcha provider.
+2. Grant an administrator-level role, or any role that is not on the owner's list of trade roles (F5).
+3. Change checkout, prices, tax or payment methods.
+4. Show one applicant's data to another applicant or to a visitor, including in an error message, the form's response or an email.
+5. Keep a declined application longer than the retention setting (F6).
+6. Rely on a WordPress nonce as the only protection of the public form (a cached page serves a stale one).
+7. Load scripts or styles on a page that has no form.
+8. Create or change a user from the public form: only an owner's approval does.
+9. Show the form's "already applied" or "account exists" outcome to a visitor (F1 gives the same response either way, so the form can't be used to find which emails are customers).
+
+## 7. Scope
+
+| Capability | In v0.1 |
+| --- | --- |
+| Public form: name, company, email, phone, message (shortcode `[perfda_form]` and block "Dealer application") | yes |
+| Spam checks: honeypot, minimum time, rate limit per address; none needs a nonce | yes |
+| Applications stored in one table; a list screen to review, approve or decline | yes |
+| Email to the owner on a new application; to the applicant on approval or decline | yes |
+| Approval: creates a WooCommerce customer, or adds the role to an existing user and keeps the other roles | yes |
+| Setting: which roles the owner offers on approval (the trade roles) | yes |
+| Retention setting for declined applications | yes |
+| Personal-data exporter, eraser and privacy-policy text | yes |
+| Documented filter and optional tickbox for "approved to pay on account" | yes |
+| Filter to decide whether an application may be approved | yes |
+
+**Not doing (v1), and why:** custom fields, file uploads, several forms, approval from an email link, notes, auto-approve, reCAPTCHA or any captcha service, tax-exempt flags, prices by role, groups, a login or registration page replacement. Each adds weight the small first version does not need, or belongs to another plugin. The plugin does not change how WooCommerce registers customers.
+
+## 8. User flows and acceptance criteria
+
+Words used below: an *application* is one stored row, with status `pending`, `approved` or `declined`. *Trade roles* are the roles the owner has ticked in the settings (F5). *The owner address* is the setting `perfda_owner_email`, defaulting to the WordPress administrator email.
+
+1. **F1 Apply:** a visitor opens a page with the form, fills it in and sends it.
+   - [ ] Given a page with the shortcode or block, when it loads, then it shows five fields (name, company, email, phone, message) and a submit button, and the page's HTML holds no per-visitor value (so a page cache can store it).
+   - [ ] Given a valid submission, when sent, then one row is stored with status `pending`, the visitor sees "Thanks. We'll email you when we have decided.", and the owner address is emailed (F4).
+   - [ ] Given a missing name, a bad email, or a message over 2,000 characters, when sent, then nothing is stored and the field's error is shown with the typed values kept.
+   - [ ] Given an email that already has a pending application, or already belongs to a user holding a trade role, when sent, then the visitor sees the same thanks message, and no second row or email is created.
+   - [ ] Given a visitor with JavaScript off, when they send the form, then it works (a normal POST), and an error shows on the reloaded page.
+   - [ ] Given a plain POST to the form's address with the fields and no cookie, from a script, when it passes the F2 checks, then it is stored: nothing in the flow requires a nonce or a login.
+2. **F2 Spam checks:** every submission passes three server-side checks, with no outside service.
+   - [ ] Given a hidden "website" field that is filled, when sent, then nothing is stored, no email is sent, and the visitor sees the same thanks message.
+   - [ ] Given a signed time token issued when the form was rendered (a timestamp signed with a key kept in the options table, in a hidden field), when the submission arrives less than 3 seconds after it, or more than 24 hours after it, or the signature is wrong, then it is refused with "Please wait a moment and try again." and nothing is stored.
+   - [ ] Given the page is served from a cache, when it is a day old, then the form still works: the token is checked against the key, not a session.
+   - [ ] Given more than 5 submissions from one address in an hour, or more than 3 for one email in a day, when another arrives, then it is refused with "Too many attempts. Try again later." and nothing is stored. The address is counted as a hash held in a transient, not stored (§13).
+   - [ ] Given the owner's filter `perfda_form_limits` changes the numbers, then the new numbers apply.
+3. **F3 Review and decide:** the owner opens Dealer Applications and approves or declines.
+   - [ ] Given a user with `manage_woocommerce`, when they open the screen, then they see applications newest first, filterable by status, with name, company, email, phone, message and date; and a user without it gets the standard no-permission page.
+   - [ ] Given a pending application, when the owner chooses Approve and a role (default: the first trade role) and confirms, then status is `approved`, the account change in F5 happens, and the applicant is emailed (F4).
+   - [ ] Given a pending application, when the owner chooses Decline, then status is `declined` with the decision date, and the applicant is emailed.
+   - [ ] Given an application already decided, when the same action is sent again, then nothing changes, nothing is emailed, and the screen says "Already decided."
+   - [ ] Given a hand-made request for Approve with no nonce, or a role that is not a trade role, then it is refused and nothing changes.
+   - [ ] Given bulk actions on selected applications, when "Decline" is chosen, then each is declined once and a count notice shows. Bulk approve is not offered.
+4. **F4 Emails:** three emails, from the site's own mail (`wp_mail`), plain text, filterable.
+   - [ ] Given a new application, then the owner address gets name, company, email, phone, the message and a link to the screen.
+   - [ ] Given an approval, then the applicant gets a message that says they are approved and, for a new account, the WordPress set-password email (F5); given a decline, a short polite message, with no reason from the owner unless the owner typed one in the decision box.
+   - [ ] Given `wp_mail` returns false, then the application shows "Email not sent" with a "Send again" action, and the event is in the log (CORE C6). The decision itself still stands.
+   - [ ] Given any email, then the applicant's message text is never put into another applicant's email, and header injection characters (newlines) in name or email are removed or the application refused.
+5. **F5 Approval creates or updates the account:** the owner may later choose to review accounts by hand instead.
+   - [ ] Given an email that has no user, when approved, then a user with the WooCommerce `customer` role plus the chosen trade role is created with a generated username, the name and phone saved to billing fields, and WordPress's set-password email is sent.
+   - [ ] Given an email that belongs to a user, when approved, then the chosen trade role is added and the user's other roles are kept.
+   - [ ] Given the chosen role is `administrator`, or any role with `manage_options`, `edit_users`, `promote_users` or `install_plugins`, or any role not ticked in settings, then it is refused at save and at approval, with a message.
+   - [ ] Given the settings screen, then it lists only roles that pass that test, and none is ticked by default; until one is ticked, Approve is disabled with "Choose a trade role in Settings first."
+   - [ ] Given the owner has ticked "Also approve for pay on account" and the Purchase Orders plugin is active, when approved, then the filter `perfda_after_approval( int $user_id, int $application_id )` runs, and the tickbox calls Purchase Orders' own documented function. Given it is not active, then the tickbox is not shown. Nothing in this plugin edits Purchase Orders' data directly.
+   - [ ] Given the user creation fails (for example a username clash or a hook returns an error), then the application stays `pending`, the error is shown, and no email is sent.
+6. **F6 Retention:** declined applications are deleted after a setting of days.
+   - [ ] Given a retention of N days (default 90, range 7 to 3650; an owner can type 0 to keep until deleted by hand), when a declined application's decision date is older than N days, then a daily batch deletes it, 100 rows per batch, and logs the count.
+   - [ ] Given pending applications, then they are never deleted by retention. Approved applications are kept (they are the owner's record of the decision) and are removed by the eraser or by hand.
+   - [ ] Given the owner deletes an application by hand, then its row is removed at once.
+7. **F7 Privacy tools:**
+   - [ ] Given a request in Tools → Export Personal Data for an email, then the export holds that person's applications (all fields, dates, status).
+   - [ ] Given Tools → Erase Personal Data for an email, then its applications are deleted and the result says how many; the WordPress user, if any, is untouched (WordPress's own eraser handles users).
+   - [ ] Given the Privacy Policy guide, then it suggests text naming what is stored, why, the retention setting, and that no outside service is used.
+8. **F8 Developer hooks:**
+   - [ ] Given `perfda_application_is_approvable( bool, array $application )` returns false, then Approve is refused with its message.
+   - [ ] Given `perfda_after_approval` and `perfda_after_decline` actions, then each fires once per decision with the ids.
+
+## 9. Design
+
+- **Components** (12, one job each; CORE excluded): `Lifecycle` (activation, uninstall, version check; CORE C12), `Settings` (owner address, trade roles, retention, form text), `Applications` (the table's one reader and writer, with the status rules), `Form` (shortcode and block render, the field list), `Submission` (reads a POST, validates, stores, returns the one response), `SpamGuard` (honeypot, signed time token, rate limit), `Roles` (the one rule that says which roles may be granted), `Approval` (approve and decline, creating or updating the user; the only code that touches users), `Mailer` (the three emails, send-again), `Admin\ApplicationsScreen` (list, actions, bulk), `Admin\SettingsScreen`, `Privacy` (exporter, eraser, policy text; uses CORE C13), `Retention` (the daily batch via CORE C5).
+- **Data:**
+
+| Setting / stored data | Where stored | Default | Removed on uninstall? |
+| --- | --- | --- | --- |
+| Applications | custom table `{prefix}perfda_applications`: `id`, `status` (`pending`, `approved`, `declined`), `name`, `company`, `email`, `phone`, `message`, `created_at`, `decided_at`, `user_id` (null until approved), `mail_status`; indexes on `status`, `email`, `decided_at`. Row cap 10,000: past it the form refuses with "Applications are closed for now." and the owner sees a notice | none | yes, unless "keep data" |
+| Trade roles ticked | option `perfda_trade_roles` (array, autoload off) | none | yes |
+| Owner address | option `perfda_owner_email` | the administrator email at activation | yes |
+| Retention days | option `perfda_retention_days` | 90 | yes |
+| Time-token key | option `perfda_form_key` (random, autoload off) | made at activation | yes |
+| Rate-limit counters | transients `perfda_rl_*` (hash of address, never the address) | none | yes (expire in 1 hour or 1 day) |
+| Keep data on uninstall | option `perfda_keep_data` | off | yes |
+| Schema version | option `perfda_db_version` | set on activation | yes |
+
+- **Hooks and REST:** no custom REST routes; the form posts to `admin-post.php` (action `perfda_apply`, for logged-out and logged-in visitors, no nonce, checks per F2). Admin actions use `admin-post.php` with a nonce and `manage_woocommerce`. Filters: `perfda_form_limits`, `perfda_application_is_approvable`, `perfda_trade_role_choices`, `perfda_capability` (default `manage_woocommerce`). Actions: `perfda_application_created`, `perfda_after_approval`, `perfda_after_decline`. These are the public names and are documented in the readme.
+- **Admin UI:** one submenu under WooCommerce → Dealer Applications, with a native list table and a Settings tab on the same screen. Empty state: "No applications yet. Put the form on a page with the Dealer application block." Error states show the cause and the fix. The pending count is not shown in the admin menu bar or a dashboard widget.
+- **Component → flows map:**
+
+| Component | Flows | Roles |
+| --- | --- | --- |
+| `Form`, `Submission` | F1 | visitor, customer |
+| `SpamGuard` | F2 | visitor |
+| `Applications`, `Admin\ApplicationsScreen` | F3, F6 | shop_manager, administrator |
+| `Roles`, `Admin\SettingsScreen`, `Settings` | F5, F3 | administrator |
+| `Approval` | F3, F5, F8 | shop_manager, administrator |
+| `Mailer` | F4 | owner, applicant |
+| `Privacy` | F7 | administrator |
+| `Retention` | F6 | administrator |
+| `Lifecycle` | §14 | administrator |
+
+## 10. Performance budget
+
+| Context | Budget | How measured |
+| --- | --- | --- |
+| Front-end page with no form (active vs inactive) | +0 queries, 0 bytes of our code | QUALITY.md §5 PR gate |
+| Page with the form | ≤ 1 query of ours (none when the settings are cached); no script; ≤ 2 KB of CSS, only on that page | query-count test and size test |
+| A submission (F1) | ≤ 4 queries of ours (rate check, duplicate check, insert, count) and 1 email | test on that request |
+| Applications screen (1,000 rows, 20 per page) | ≤ 5 queries of ours | test on the large fixture |
+| Retention batch | 100 rows per batch, 20 s limit, resumable | test with 5,000 declined rows |
+
+Time budgets (submission under 300 ms) are recorded and judged nightly or at release, not in a PR gate.
+
+## 11. Compatibility
+
+- Versions: `research/PRODUCTION_PROFILE.md`.
+- Runs alongside: page caches (the form works on a cached page, F2), wholesale and pricing plugins (they read the role), Performant Purchase Orders (F5), WooCommerce's own registration and the block checkout (unchanged).
+- Multisite: per-site tables, options and roles; network activation is allowed; uninstall loops the sites.
+- Block and classic editor: the form is a block and a shortcode. Page builders show the shortcode.
+- WooCommerce: HPOS and block checkout are declared compatible; the plugin touches no orders.
+
+## 12. Tests that prove it
+
+| Pain / flow | Test (type, file) | Passes when |
+| --- | --- | --- |
+| F1 | e2e: form on a page; PHPUnit `SubmissionTest` | stored once; same response for a repeat email; errors keep typed values |
+| F1, P5 | e2e: page cached a day, then submit | still accepted (token is not session-bound) |
+| F2, P5 | PHPUnit `SpamGuardTest`: filled honeypot, too fast, too slow, bad signature, rate limits | each is refused and nothing is stored |
+| F3 | e2e: approve, decline, repeat the action, bulk decline | status as the criteria; a repeat sends no second email |
+| F3, §6 | PHPUnit: forged approve (no nonce, no capability, bad role) | refused; nothing changes |
+| F4, P1 | PHPUnit with `wp_mail` forced to fail | "Email not sent", then "Send again" works |
+| F4 | PHPUnit: newline in name and email | no header injection |
+| F5 | PHPUnit `ApprovalTest`: new email; existing user with two roles | new user has customer and trade role; existing user keeps all roles |
+| F5, §6 2 | PHPUnit `RolesTest`: administrator, a custom role with `edit_users`, an unticked role | refused at save and at approval |
+| F5 | e2e with Purchase Orders active and inactive | tickbox shown or not; no direct write |
+| §6 3, 8 | PHPUnit: before and after a submission and approval, checkout settings, prices and tax options are identical; no user exists after F1 | unchanged |
+| §6 4 | PHPUnit: two applicants; responses and emails | no data of the other appears |
+| F6 | PHPUnit with a frozen clock and 5,000 rows | only declined rows older than N days go, 100 per batch; pending kept |
+| F7 | PHPUnit: exporter and eraser by email | as the criteria; the user untouched |
+| §6 1 | outbound-request logger over every flow | no request leaves the site |
+| §6 7, P4 | e2e: a page with no form | no script or style of ours |
+| §14 | uninstall leftover scan | nothing left (table, options, transients, events) |
+
+Edge cases to test: an email in capitals or with a plus tag; a Unicode name; a message with HTML or `<script>` (stored raw, escaped on output, stripped in the email); an applicant whose username would clash; an existing user with the trade role already; the owner address missing or invalid; the table at its row cap; multisite; a logged-in customer who applies; two owners pressing Approve at once (second gets "Already decided").
+
+## 13. Privacy, security and outside connections
+
+- **Outside requests:** none. No captcha, no spam-check service, no telemetry. The three emails use the site's own mail.
+- **Personal data stored:** name, company, email, phone and message of an applicant, with dates and status, in the site's own database. The legal basis is the applicant's own request. Retention: declined applications go after the setting; pending ones stay until decided or deleted; approved ones stay until the eraser or the owner removes them. The IP address is not stored; the rate limit keeps a one-way hash in a transient that expires in at most a day. Exporter, eraser and privacy-policy text: F7.
+- **Security:** the public form is the only unauthenticated write. Its protection is F2, not a nonce (§6 6). Every input is sanitised on save and escaped on output; the stored message is plain text. Admin actions need `manage_woocommerce` and a nonce. Role grants pass `Roles` only. Error messages never say whether an email is already a customer (§6 9).
+- **Readme "External services":** states that the plugin connects to none.
+
+## 14. Install, upgrade, deactivate, uninstall
+
+- **Install:** creates the table, the key and the defaults; registers the retention event; adds no pages. **Deactivate:** removes the scheduled event; the form shows nothing; no data is lost. **Upgrade:** no earlier version; `perfda_db_version` is compared on load, migrations through CORE C12 and never reset settings.
+- **Uninstall:** removes the table, options, transients and events, unless "keep data" is ticked. Users and roles created by approval are not removed: they are the store's accounts.
+
+## 15. Open questions
+
+1. The WooCommerce version floor, and whether WooCommerce's own user-creation function (`wc_create_new_customer`) is the right call for a new account on the floor version, given its filters and the set-password email. *The developer, first F5 issue.*
+2. Read the competitors' plugin pages and free readmes and fix the feature table in §4 before the first release. *The developer.*
+3. Whether the signed time token needs to rotate its key on a schedule; the default is no. *The developer, first F2 issue.*
+4. The shortcode's behaviour for a visitor who is logged in and already holds a trade role: this spec shows a message "You already have a trade account." *The developer confirms it against WooCommerce's account pages.*
+
+## 16. Sources
+
+- Factory `research/performant-dealer-applications.md`: installs, ratings, review titles, overlaps (2026-12-25).
+- New User Approve reviews: https://wordpress.org/support/plugin/new-user-approve/reviews/ (2026-12-25).
+- WooCommerce Wholesale Prices reviews: https://wordpress.org/support/plugin/woocommerce-wholesale-prices/reviews/ (2026-12-25).
+- Whols, B2BKing, WholesaleX plugin pages (premium lists): https://wordpress.org/plugins/whols/ , https://wordpress.org/plugins/b2bking-wholesale-for-woocommerce/ , https://wordpress.org/plugins/wholesalex/ (2026-12-25).
