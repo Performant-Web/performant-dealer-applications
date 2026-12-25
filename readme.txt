@@ -1,0 +1,19 @@
+=== Performant Dealer Applications ===
+Tags: wholesale, b2b, dealer, application form, user approval
+Requires at least: 6.8
+Tested up to: 7.2
+Requires PHP: 8.0
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+A become-a-dealer form for WooCommerce. You approve or decline each application, and approval gives the customer a trade role.
+
+== Description ==
+
+Performant Dealer Applications is in development and not yet released.
+
+== Changelog ==
+
+= 0.1.0 =
+* In development.
