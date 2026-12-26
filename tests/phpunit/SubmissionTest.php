@@ -220,4 +220,57 @@ class SubmissionTest extends WP_UnitTestCase {
 		$data     = $this->result( $location );
 		$this->assertStringNotContainsString( 'First Secret', $location . wp_json_encode( $data ) );
 	}
+
+	public function test_capitals_and_plus_tag_are_stored_lower_case_and_deduplicate_by_email(): void {
+		$this->submit( array( 'email' => 'Ann.Dealer+Trade@Example.COM' ) );
+		$this->assertSame( 'ann.dealer+trade@example.com', Applications::list( 'pending', 1 )[0]['email'] );
+
+		$location = $this->submit( array( 'email' => 'ann.dealer+trade@example.com' ) );
+		$this->assertStringContainsString( 'perfda=thanks', $location );
+		$this->assertSame( 1, Applications::total() );
+
+		$this->submit( array( 'email' => 'ann.dealer@example.com' ) );
+		$this->assertSame( 2, Applications::total(), 'Without the plus tag is a different applicant.' );
+	}
+
+	public function test_unicode_name_is_stored_byte_for_byte(): void {
+		$name = 'Zoë Ñúñez 李明';
+		$this->submit( array( 'name' => $name ) );
+		$id = (int) Applications::list( null, 1 )[0]['id'];
+		$this->assertSame( $name, Applications::get( $id )['name'] );
+	}
+
+	public function test_html_in_message_is_stored_as_plain_text(): void {
+		$this->submit( array( 'message' => '<b>Hi</b><script>alert(1)</script> there' ) );
+		$stored = Applications::list( null, 1 )[0]['message'];
+		$this->assertStringNotContainsString( '<', $stored );
+		$this->assertStringNotContainsString( 'script', $stored );
+		$this->assertStringContainsString( 'Hi', $stored );
+		$this->assertStringContainsString( 'there', $stored );
+	}
+
+	public function test_logged_in_customer_applies_as_a_new_applicant_and_keeps_their_account(): void {
+		Settings::set_trade_roles( array( 'dealer' ) );
+		$user_id = self::factory()->user->create(
+			array(
+				'user_email' => 'ann@example.com',
+				'role'       => 'customer',
+			)
+		);
+
+		$before = get_userdata( $user_id );
+
+		$meta = get_user_meta( $user_id );
+		wp_set_current_user( $user_id );
+
+		$location = $this->submit();
+		$this->assertStringContainsString( 'perfda=thanks', $location );
+		$this->assertSame( 1, Applications::total() );
+		$this->assertSame( 'ann@example.com', Applications::list( 'pending', 1 )[0]['email'] );
+
+		$after = get_userdata( $user_id );
+		$this->assertSame( $before->roles, $after->roles );
+		$this->assertSame( $meta, get_user_meta( $user_id ) );
+		wp_set_current_user( 0 );
+	}
 }
