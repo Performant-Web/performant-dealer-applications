@@ -8,6 +8,7 @@
 
 namespace Performant\DealerApplications\Admin;
 
+use Performant\DealerApplications\Diagnostics;
 use Performant\DealerApplications\Roles;
 use Performant\DealerApplications\Settings;
 
@@ -65,6 +66,7 @@ final class SettingsScreen {
 		echo '</table>';
 		submit_button();
 		echo '</form>';
+		Diagnostics::render_box();
 	}
 
 	/**

@@ -208,6 +208,16 @@ final class Applications {
 	}
 
 	/**
+	 * Number of applications whose email failed.
+	 */
+	public static function count_mail_failed(): int {
+		global $wpdb;
+		return (int) self::quietly(
+			fn() => $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE mail_status = 'failed'", Lifecycle::table_name() ) )
+		);
+	}
+
+	/**
 	 * Whether the row cap is reached.
 	 */
 	public static function is_full(): bool {

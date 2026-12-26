@@ -19,6 +19,12 @@ Applications are stored in your site's own database: the applicant's name, compa
 
 The plugin adds to WordPress's own privacy tools: Tools → Export Personal Data includes an email's applications, Tools → Erase Personal Data deletes them and says how many (the WordPress user is left to WordPress's own eraser), and the Privacy Policy guide suggests text naming what is stored, why, the retention days and that nothing leaves your site.
 
+== Frequently Asked Questions ==
+
+= What do I send to support? =
+
+Open WooCommerce → Dealer Applications → Settings and paste the "Copy diagnostics" text into your support request. It lists versions, settings and recent log lines, and no names, emails, phone numbers or messages. The same facts are in Tools → Site Health → Info.
+
 == Changelog ==
 
 = 0.1.0 =
@@ -34,3 +40,4 @@ The plugin adds to WordPress's own privacy tools: Tools → Export Personal Data
 * Retention: once a day, declined applications decided more than the retention days ago are deleted, 100 at a time for at most 20 seconds, carrying on a minute later when there are more; the count is logged. Pending and approved applications are never deleted by retention; 0 days keeps declined ones until you delete them.
 * Spam protection: a hidden honeypot field, a signed time token (no nonce, so cached pages work) and rate limits of 5 submissions an hour per address and 3 a day per email. Nothing leaves your site. Developers can change the limits with the filter `perfda_form_limits` (keys `per_address`, `address_window`, `per_email`, `email_window`). The address used is `REMOTE_ADDR` only; behind a proxy that does not restore the visitor address, raise `per_address` with that filter.
 * Privacy: WordPress's personal-data exporter includes an email's dealer applications (every field, status and dates), the eraser deletes them, 50 a call, and reports how many (the user account is untouched), and the Privacy Policy guide suggests text that names the fields, the retention days and that nothing is sent to another service.
+* Diagnostics: a "Copy diagnostics" box on the Settings tab and a section in Site Health → Info; two Site Health tests flag "no trade role chosen" and "10,000 applications reached". Nothing is sent anywhere.

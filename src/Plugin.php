@@ -33,6 +33,7 @@ final class Plugin {
 		Submission::register();
 		Mailer::register();
 		Privacy::register();
+		Diagnostics::register();
 		add_action( Retention::HOOK, array( Retention::class, 'run' ) );
 		if ( is_admin() ) {
 			Approval::register();
