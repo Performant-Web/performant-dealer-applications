@@ -1,0 +1,9 @@
+.perfda-form{max-width:32em}
+.perfda-form p{margin:0 0 1em}
+.perfda-form label{display:block;font-weight:600;margin-bottom:.25em}
+.perfda-form input[type=text],.perfda-form input[type=email],.perfda-form input[type=tel],.perfda-form textarea{width:100%;box-sizing:border-box}
+.perfda-form .perfda-error{color:#b32d2e;margin:.25em 0 0}
+.perfda-form [aria-invalid=true]{border-color:#b32d2e}
+.perfda-form .perfda-general{border-left:4px solid #b32d2e;padding:.5em 1em}
+.perfda-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.perfda-thanks{border-left:4px solid #1a7f37;padding:.5em 1em}

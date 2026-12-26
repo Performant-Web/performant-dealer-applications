@@ -1,0 +1,97 @@
+<?php
+/**
+ * Form: the [perfda_form] shortcode (SPEC §9, F1).
+ *
+ * @package Performant\DealerApplications
+ */
+
+namespace Performant\DealerApplications\Tests;
+
+use Performant\DealerApplications\Form;
+use WP_UnitTestCase;
+
+/**
+ * Covers Form.
+ */
+class FormTest extends WP_UnitTestCase {
+
+	public function tear_down(): void {
+		unset( $_GET['perfda'], $_GET['perfda_r'] );
+		wp_dequeue_style( Form::STYLE );
+		wp_deregister_style( Form::STYLE );
+		wp_set_current_user( 0 );
+		parent::tear_down();
+	}
+
+	public function test_has_fields_button_and_hidden_inputs_without_nonce(): void {
+		$html = do_shortcode( '[perfda_form]' );
+		foreach ( array( 'Name', 'Company', 'Email', 'Phone', 'Message', 'Apply' ) as $label ) {
+			$this->assertStringContainsString( $label, $html );
+		}
+		foreach ( array( 'name', 'company', 'email', 'phone', 'message' ) as $name ) {
+			$this->assertStringContainsString( 'name="' . $name . '"', $html );
+			$this->assertStringContainsString( 'for="perfda-' . $name . '"', $html );
+		}
+		$this->assertStringContainsString( 'name="website"', $html );
+		$this->assertStringContainsString( 'name="perfda_t"', $html );
+		$this->assertStringContainsString( 'value="perfda_apply"', $html );
+		$this->assertStringContainsString( 'admin-post.php', $html );
+		$this->assertStringNotContainsString( '_wpnonce', $html );
+	}
+
+	public function test_same_html_for_two_visitors_apart_from_token(): void {
+		$strip = static fn( string $h ): string => preg_replace( '/name="perfda_t" value="[^"]*"/', '', $h );
+		$a     = $strip( do_shortcode( '[perfda_form]' ) );
+		wp_set_current_user( 0 );
+		$b = $strip( do_shortcode( '[perfda_form]' ) );
+		$this->assertSame( $a, $b );
+	}
+
+	public function test_result_shows_error_and_escaped_values_then_is_deleted(): void {
+		$key = str_repeat( 'ab', 16 );
+		set_transient(
+			'perfda_r_' . $key,
+			array(
+				'errors' => array( 'email' => 'Please enter a valid email.' ),
+				'values' => array( 'name' => '<script>x</script>' ),
+			),
+			600
+		);
+		$_GET['perfda_r'] = $key;
+		$html             = do_shortcode( '[perfda_form]' );
+		$this->assertStringContainsString( 'Please enter a valid email.', $html );
+		$this->assertStringContainsString( 'aria-describedby="perfda-email-error"', $html );
+		$this->assertStringContainsString( '&lt;script&gt;x&lt;/script&gt;', $html );
+		$this->assertStringNotContainsString( '<script>x', $html );
+		$this->assertFalse( get_transient( 'perfda_r_' . $key ) );
+	}
+
+	public function test_unknown_key_shows_empty_form(): void {
+		$_GET['perfda_r'] = str_repeat( 'cd', 16 );
+		$this->assertStringContainsString( '<form', do_shortcode( '[perfda_form]' ) );
+	}
+
+	public function test_thanks(): void {
+		$_GET['perfda'] = 'thanks';
+		$html           = do_shortcode( '[perfda_form]' );
+		$this->assertStringContainsString( 'role="status"', $html );
+		$this->assertStringContainsString( 'Thanks. We', $html );
+		$this->assertStringNotContainsString( '<form', $html );
+	}
+
+	public function test_trade_user_sees_notice_customer_sees_form(): void {
+		update_option( 'perfda_trade_roles', array( 'customer' ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'customer' ) ) );
+		$this->assertStringContainsString( 'You already have a trade account.', do_shortcode( '[perfda_form]' ) );
+
+		update_option( 'perfda_trade_roles', array() );
+		$this->assertStringContainsString( '<form', do_shortcode( '[perfda_form]' ) );
+	}
+
+	public function test_css_enqueued_only_after_shortcode_and_small(): void {
+		$this->assertFalse( wp_style_is( Form::STYLE, 'enqueued' ) );
+		do_shortcode( '[perfda_form]' );
+		$this->assertTrue( wp_style_is( Form::STYLE, 'enqueued' ) );
+		$this->assertLessThanOrEqual( 2048, filesize( PERFDA_DIR . '/assets/form.css' ) );
+	}
+}
