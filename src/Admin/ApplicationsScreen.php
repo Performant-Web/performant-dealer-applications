@@ -118,7 +118,7 @@ final class ApplicationsScreen {
 		echo '<div class="wrap"><h1 class="wp-heading-inline">' . esc_html__( 'Dealer Applications', 'performant-dealer-applications' ) . '</h1><hr class="wp-header-end">';
 		self::tabs( $tab );
 		if ( 'settings' === $tab ) {
-			echo '<p>' . esc_html__( 'Settings are not available yet.', 'performant-dealer-applications' ) . '</p>';
+			SettingsScreen::render();
 		} else {
 			self::render_list();
 		}

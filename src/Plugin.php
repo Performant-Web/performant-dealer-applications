@@ -33,6 +33,7 @@ final class Plugin {
 		Submission::register();
 		if ( is_admin() ) {
 			Admin\ApplicationsScreen::register();
+			Admin\SettingsScreen::register();
 		}
 
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
