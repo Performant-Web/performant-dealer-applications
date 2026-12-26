@@ -180,6 +180,18 @@ class ApplicationsScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '&lt;script&gt;alert(1)&lt;/script&gt;', $html );
 	}
 
+	public function test_pending_row_note_label_says_sent_with_decline(): void {
+		$this->seed( 1 );
+		$id = (int) Applications::list( null, 1 )[0]['id'];
+		$this->as_role( 'shop_manager' );
+		$html = $this->render();
+		$this->assertStringContainsString(
+			'<label for="perfda-note-' . $id . '">Message to the applicant (optional, sent with Decline)</label>',
+			$html
+		);
+		$this->assertStringContainsString( '<textarea id="perfda-note-' . $id . '"', $html );
+	}
+
 	public function test_1000_rows_run_at_most_5_queries(): void {
 		$this->seed( 1000 );
 		$this->as_role( 'shop_manager' );

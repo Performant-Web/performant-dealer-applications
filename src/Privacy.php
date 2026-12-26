@@ -123,7 +123,7 @@ final class Privacy {
 	}
 
 	/**
-	 * The suggested policy text, naming what is stored, why, how long, and that it stays on the site.
+	 * The suggested policy text, naming what is stored, why, how long, and that the emails use the site's own mail.
 	 */
 	public static function policy_text(): string {
 		$days = Settings::retention_days();
@@ -137,7 +137,8 @@ final class Privacy {
 			__( 'When you apply for a trade account, we store your name, company, email address, phone number and message, with the date and our decision, so that we can review your application.', 'performant-dealer-applications' ),
 			$retention,
 			__( 'We keep approved applications as our record of the decision until you ask us to delete them.', 'performant-dealer-applications' ),
-			__( 'This information stays on our website and is not sent to any other service.', 'performant-dealer-applications' ),
+			__( 'We email your application to our own address so that we can review it, and we email you our decision.', 'performant-dealer-applications' ),
+			__( 'These emails go through this website\'s own mail; your information is not sent to any other service.', 'performant-dealer-applications' ),
 		);
 		return '<p>' . esc_html( implode( ' ', $sentences ) ) . '</p>';
 	}

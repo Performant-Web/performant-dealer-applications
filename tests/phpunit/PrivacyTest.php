@@ -210,13 +210,18 @@ class PrivacyTest extends WP_UnitTestCase {
 	}
 
 	public function test_policy_text_names_the_fields_the_retention_and_no_outside_service(): void {
-		Settings::set_retention_days( 45 );
-		$text = Privacy::policy_text();
-		foreach ( array( 'name', 'company', 'email address', 'phone number', 'message' ) as $field ) {
-			$this->assertStringContainsString( $field, $text );
+		$emails = 'We email your application to our own address so that we can review it, and we email you our decision. These emails go through this website&#039;s own mail; your information is not sent to any other service.';
+		foreach ( array( 90, 0 ) as $days ) {
+			Settings::set_retention_days( $days );
+			$text = Privacy::policy_text();
+			foreach ( array( 'name', 'company', 'email address', 'phone number', 'message' ) as $field ) {
+				$this->assertStringContainsString( $field, $text );
+			}
+			$this->assertStringContainsString( $emails, $text );
+			$this->assertStringNotContainsString( 'This information stays on our website', $text );
 		}
-		$this->assertStringContainsString( 'Declined applications are deleted after 45 days.', $text );
-		$this->assertStringContainsString( 'not sent to any other service', $text );
+		Settings::set_retention_days( 90 );
+		$this->assertStringContainsString( 'Declined applications are deleted after 90 days.', Privacy::policy_text() );
 	}
 
 	public function test_policy_text_with_retention_zero_says_kept_until_deleted(): void {

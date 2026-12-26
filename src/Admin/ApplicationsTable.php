@@ -262,7 +262,7 @@ final class ApplicationsTable extends \WP_List_Table {
 				. '<select id="perfda-role-' . $id . '" name="perfda_role" form="' . $form . '">' . $options . '</select></p>';
 		}
 		return $html
-			. '<p><label for="perfda-note-' . $id . '">' . esc_html__( 'Message to the applicant (optional)', 'performant-dealer-applications' ) . '</label><br />'
+			. '<p><label for="perfda-note-' . $id . '">' . esc_html__( 'Message to the applicant (optional, sent with Decline)', 'performant-dealer-applications' ) . '</label><br />'
 			. '<textarea id="perfda-note-' . $id . '" name="perfda_note" form="' . $form . '" rows="2" maxlength="' . Approval::NOTE_MAX . '"></textarea></p>'
 			. '<p><button type="submit" class="button button-primary" form="' . $form . '" name="action" value="' . esc_attr( Approval::APPROVE_ACTION ) . '"' . ( $roles ? '' : ' disabled' ) . '>'
 			. esc_html__( 'Approve', 'performant-dealer-applications' ) . '</button> '
