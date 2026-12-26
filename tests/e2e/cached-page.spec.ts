@@ -1,22 +1,14 @@
-import { createHmac } from 'node:crypto';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import type { Browser } from '@playwright/test';
 import { setPluginStatus } from './utils/main-flow';
 import { testsCli, wpCli } from './utils/debug-log';
+import { signedToken, formKey } from './utils/token';
 
 // F2 and pain P5: a page with the form can sit in a cache for a day, so its signed time token must be
 // checked against the form key, not a session or a nonce. A token signed 23 hours ago is accepted; one
 // 25 hours old (past SpamGuard's one-day limit) is refused and stores nothing.
 
-const FORM_KEY_OPTION = 'perfda_form_key';
 const HOUR = 3600;
-
-/** The token SpamGuard would have printed at `ageSeconds` ago: "{ts}.{hmac of perfda|ts with the form key}". */
-function signedToken( ageSeconds: number, key: string ): string {
-	const ts = Math.floor( Date.now() / 1000 ) - ageSeconds;
-	const signature = createHmac( 'sha256', key ).update( `perfda|${ ts }` ).digest( 'hex' );
-	return `${ ts }.${ signature }`;
-}
 
 function applicationsTable(): string {
 	return wpCli( "eval 'echo \\Performant\\DealerApplications\\Lifecycle::table_name();'" ).trim();
@@ -46,7 +38,7 @@ async function submitCachedForm( browser: Browser, url: string, ageSeconds: numb
 	try {
 		const page = await context.newPage();
 		await page.goto( url );
-		const key = wpCli( `option get ${ FORM_KEY_OPTION }` ).trim();
+		const key = formKey();
 		await page.locator( 'input[name="perfda_t"]' ).evaluate( ( el: { value: string }, value: string ) => {
 			el.value = value;
 		}, signedToken( ageSeconds, key ) );

@@ -154,6 +154,12 @@ class SubmissionTest extends WP_UnitTestCase {
 		$data = $this->result( $this->submit( $fields ) );
 		$this->assertSame( $text, $data['errors'][ $field ] );
 		$this->assertSame( 'Ann Ltd', $data['values']['company'] );
+		if ( 'name' !== $field ) {
+			$this->assertSame( 'Ann Dealer', $data['values']['name'] );
+		}
+		if ( 'email' !== $field ) {
+			$this->assertSame( 'ann@example.com', $data['values']['email'] );
+		}
 		$this->assertSame( 0, Applications::total() );
 	}
 
@@ -173,6 +179,7 @@ class SubmissionTest extends WP_UnitTestCase {
 
 	public function test_name_newlines_are_removed(): void {
 		$this->submit( array( 'name' => "Ann\r\nBcc: x@y.z" ) );
+		$this->assertSame( 1, Applications::total() );
 		$this->assertStringNotContainsString( "\n", Applications::list( null, 1 )[0]['name'] );
 	}
 
