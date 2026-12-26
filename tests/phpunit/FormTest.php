@@ -8,12 +8,19 @@
 namespace Performant\DealerApplications\Tests;
 
 use Performant\DealerApplications\Form;
+use Performant\DealerApplications\Lifecycle;
 use WP_UnitTestCase;
 
 /**
  * Covers Form.
  */
 class FormTest extends WP_UnitTestCase {
+
+	public function set_up(): void {
+		parent::set_up();
+		// Activation writes perfda_form_key; a live site always has it, so the budget is measured with it present.
+		Lifecycle::activate();
+	}
 
 	public function tear_down(): void {
 		unset( $_GET['perfda'], $_GET['perfda_r'] );
@@ -93,6 +100,31 @@ class FormTest extends WP_UnitTestCase {
 		do_shortcode( '[perfda_form]' );
 		$this->assertTrue( wp_style_is( Form::STYLE, 'enqueued' ) );
 		$this->assertLessThanOrEqual( 2048, filesize( PERFDA_DIR . '/assets/form.css' ) );
+	}
+
+	public function test_form_render_runs_at_most_one_query_of_ours_and_none_when_cached(): void {
+		$table = Lifecycle::table_name();
+		$n     = 0;
+		$count = static function ( $sql ) use ( &$n, $table ) {
+			if ( str_contains( $sql, $table ) || str_contains( $sql, 'perfda_' ) ) {
+				++$n;
+			}
+			return $sql;
+		};
+
+		wp_cache_flush();
+		wp_set_current_user( 0 );
+		add_filter( 'query', $count );
+		do_shortcode( '[perfda_form]' );
+		$first = $n;
+
+		$n = 0;
+		do_shortcode( '[perfda_form]' );
+		$second = $n;
+		remove_filter( 'query', $count );
+
+		$this->assertLessThanOrEqual( 1, $first, 'first render runs at most one query of ours' );
+		$this->assertSame( 0, $second, 'a cached render runs no query of ours' );
 	}
 
 	public function test_block_is_registered(): void {
