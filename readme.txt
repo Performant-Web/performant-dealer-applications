@@ -18,3 +18,4 @@ Performant Dealer Applications is in development and not yet released.
 = 0.1.0 =
 * In development.
 * Activation creates the applications table and the default settings; uninstall removes them, unless "keep data" is set (on each site of a network).
+* Roles: the one rule for which roles a dealer may be given. Administrator-level roles are always refused. Developers can narrow the offered roles with the filter `perfda_trade_role_choices`; a filter cannot add a refused role.
