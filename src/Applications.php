@@ -221,6 +221,17 @@ final class Applications {
 	}
 
 	/**
+	 * Record the user an approval created or changed.
+	 *
+	 * @param int $id      Application id.
+	 * @param int $user_id User id.
+	 */
+	public static function set_user_id( int $id, int $user_id ): void {
+		global $wpdb;
+		self::quietly( fn() => $wpdb->update( Lifecycle::table_name(), array( 'user_id' => $user_id ), array( 'id' => $id ), array( '%d' ), array( '%d' ) ) );
+	}
+
+	/**
 	 * Undo an approval whose follow-up step failed after claiming the row.
 	 *
 	 * @param int $id Application id.

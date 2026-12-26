@@ -241,7 +241,7 @@ Edge cases to test: an email in capitals or with a plus tag; a Unicode name; a m
 
 ## 15. Open questions
 
-1. The WooCommerce version floor, and whether WooCommerce's own user-creation function (`wc_create_new_customer`) is the right call for a new account on the floor version, given its filters and the set-password email. *The developer, first F5 issue.*
+1. ~~The WooCommerce version floor, and `wc_create_new_customer`.~~ Settled: approval calls `wp_insert_user()` with `wc_create_new_customer_username()` for the login (WooCommerce's username rules) and then `wp_new_user_notification( $id, null, 'user' )`. `wc_create_new_customer()` is not used: it also sends WooCommerce's own new-account email and refuses an empty password when "generate password" is off. Both functions exist on the plugin header's floor (WooCommerce 11.2); confirmed in `ApprovalTest` on the dev stack.
 2. Read the competitors' plugin pages and free readmes and fix the feature table in §4 before the first release. *The developer.*
 3. Whether the signed time token needs to rotate its key on a schedule; the default is no. *The developer, first F2 issue.*
 4. The shortcode's behaviour for a visitor who is logged in and already holds a trade role: this spec shows a message "You already have a trade account." *The developer confirms it against WooCommerce's account pages.*

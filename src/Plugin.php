@@ -32,6 +32,7 @@ final class Plugin {
 		Form::register();
 		Submission::register();
 		if ( is_admin() ) {
+			Approval::register();
 			Admin\ApplicationsScreen::register();
 			Admin\SettingsScreen::register();
 		}
