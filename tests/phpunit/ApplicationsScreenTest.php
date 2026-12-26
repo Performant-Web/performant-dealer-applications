@@ -1,0 +1,199 @@
+<?php
+/**
+ * Admin\ApplicationsScreen: the list, the empty state, the cap notice and delete (SPEC §9, F3, F6).
+ *
+ * @package Performant\DealerApplications
+ */
+
+namespace Performant\DealerApplications\Tests;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.Security -- tests seed our own table and fake requests.
+
+use Performant\DealerApplications\Admin\ApplicationsScreen;
+use Performant\DealerApplications\Applications;
+use Performant\DealerApplications\Lifecycle;
+use WP_UnitTestCase;
+
+/**
+ * Covers ApplicationsScreen and ApplicationsTable.
+ */
+class ApplicationsScreenTest extends WP_UnitTestCase {
+
+	public function set_up(): void {
+		parent::set_up();
+		global $wpdb;
+		if ( ! Lifecycle::table_exists() ) {
+			Lifecycle::activate();
+		}
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i', Lifecycle::table_name() ) );
+		add_filter(
+			'wp_redirect',
+			static function ( $location ) {
+				throw new \RuntimeException( $location );
+			}
+		);
+		add_filter( 'wp_die_handler', static fn() => array( self::class, 'die_handler' ) );
+		set_current_screen( 'woocommerce_page_perfda-applications' );
+	}
+
+	public function tear_down(): void {
+		$_GET     = array();
+		$_POST    = array();
+		$_REQUEST = array();
+		parent::tear_down();
+	}
+
+	/**
+	 * Throw instead of dying, with the status code.
+	 *
+	 * @param string       $message Message.
+	 * @param string       $title   Title.
+	 * @param array<mixed> $args    Args.
+	 * @throws \RuntimeException Always.
+	 */
+	public static function die_handler( $message, $title = '', $args = array() ): void {
+		throw new \RuntimeException( 'die:' . ( $args['response'] ?? 500 ) );
+	}
+
+	private function as_role( string $role ): void {
+		$id = self::factory()->user->create( array( 'role' => $role ) );
+		wp_set_current_user( $id );
+		// WooCommerce's own role caps are absent when it is not active in the test site.
+		if ( in_array( $role, array( 'shop_manager', 'administrator' ), true ) ) {
+			wp_get_current_user()->add_cap( 'manage_woocommerce' );
+		}
+	}
+
+	private function seed( int $n, string $status = 'pending', string $message = 'Hello' ): void {
+		global $wpdb;
+		$values = array();
+		for ( $i = 1; $i <= $n; $i++ ) {
+			$values[] = $wpdb->prepare(
+				'(%s, %s, %s, %s, %s, %s, %s)',
+				"Dealer $i",
+				"Company $i",
+				"d$i@example.com",
+				"555-$i",
+				$message,
+				$status,
+				gmdate( 'Y-m-d H:i:s', 1700000000 + $i * 60 )
+			);
+		}
+		foreach ( array_chunk( $values, 500 ) as $chunk ) {
+			$wpdb->query( 'INSERT INTO ' . Lifecycle::table_name() . ' (name, company, email, phone, message, status, created_at) VALUES ' . implode( ',', $chunk ) );
+		}
+	}
+
+	private function render(): string {
+		ob_start();
+		try {
+			ApplicationsScreen::render();
+			return (string) ob_get_clean();
+		} catch ( \Throwable $e ) {
+			ob_end_clean();
+			throw $e;
+		}
+	}
+
+	public function test_manager_sees_20_of_25_newest_first(): void {
+		$this->seed( 25 );
+		$this->as_role( 'shop_manager' );
+		$html = $this->render();
+		$this->assertSame( 20, substr_count( $html, 'name="ids[]"' ) );
+		$this->assertLessThan( strpos( $html, 'Dealer 24<' ), strpos( $html, 'Dealer 25<' ) );
+		$this->assertStringNotContainsString( 'Dealer 5<', $html );
+		foreach ( array( 'Dealer 25', 'Company 25', 'mailto:d25@example.com', '555-25', 'Hello' ) as $text ) {
+			$this->assertStringContainsString( $text, $html );
+		}
+		$this->assertStringContainsString( 'November', $html );
+	}
+
+	public function test_status_filter(): void {
+		$this->seed( 3, 'pending' );
+		$this->seed( 2, 'declined' );
+		$this->as_role( 'shop_manager' );
+		$_GET['status'] = 'pending';
+		$this->assertSame( 3, substr_count( $this->render(), 'name="ids[]"' ) );
+	}
+
+	public function test_subscriber_is_refused(): void {
+		$this->as_role( 'subscriber' );
+		$this->expectExceptionMessage( 'die:403' );
+		$this->render();
+	}
+
+	public function test_empty_state(): void {
+		$this->as_role( 'shop_manager' );
+		$this->assertStringContainsString( 'No applications yet. Put the form on a page with the Dealer application block.', $this->render() );
+		$_GET['status'] = 'declined';
+		$this->assertStringContainsString( 'No applications with this status.', $this->render() );
+	}
+
+	public function test_cap_notice_only_on_this_screen(): void {
+		$this->seed( 10000, 'declined' );
+		$this->as_role( 'administrator' );
+		$this->assertStringContainsString( 'You have 10,000 applications, so the form is closed.', $this->render() );
+		ob_start();
+		do_action( 'admin_notices' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals
+		$this->assertStringNotContainsString( '10,000', (string) ob_get_clean() );
+	}
+
+	public function test_delete_needs_nonce_and_capability(): void {
+		$this->seed( 1 );
+		$id = (int) Applications::list( null, 1 )[0]['id'];
+		$this->as_role( 'shop_manager' );
+		$_REQUEST = array( 'id' => (string) $id );
+		try {
+			ApplicationsScreen::handle_delete();
+			$this->fail( 'no die' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'die:403', $e->getMessage() );
+		}
+		$this->assertNotNull( Applications::get( $id ) );
+
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'perfda_delete' );
+		$this->as_role( 'subscriber' );
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'perfda_delete' );
+		try {
+			ApplicationsScreen::handle_delete();
+			$this->fail( 'no die' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'die:403', $e->getMessage() );
+		}
+		$this->assertNotNull( Applications::get( $id ) );
+
+		$this->as_role( 'shop_manager' );
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'perfda_delete' );
+		try {
+			ApplicationsScreen::handle_delete();
+		} catch ( \RuntimeException $e ) {
+			$this->assertStringContainsString( 'perfda_gone=1', $e->getMessage() );
+		}
+		$this->assertNull( Applications::get( $id ) );
+	}
+
+	public function test_message_is_escaped(): void {
+		$this->seed( 1, 'pending', '<script>alert(1)</script>' );
+		$this->as_role( 'shop_manager' );
+		$html = $this->render();
+		$this->assertStringNotContainsString( '<script>alert(1)', $html );
+		$this->assertStringContainsString( '&lt;script&gt;alert(1)&lt;/script&gt;', $html );
+	}
+
+	public function test_1000_rows_run_at_most_5_queries(): void {
+		$this->seed( 1000 );
+		$this->as_role( 'shop_manager' );
+		$ours  = 0;
+		$count = static function ( $sql ) use ( &$ours ) {
+			if ( str_contains( $sql, Lifecycle::table_name() ) ) {
+				++$ours;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $count );
+		$this->render();
+		remove_filter( 'query', $count );
+		$this->assertLessThanOrEqual( 5, $ours );
+		$this->assertGreaterThan( 0, $ours );
+	}
+}
