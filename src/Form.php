@@ -19,10 +19,21 @@ final class Form {
 	public const RESULT_PREF = 'perfda_r_';
 
 	/**
-	 * Hook the shortcode.
+	 * Hook the shortcode and the block.
 	 */
 	public static function register(): void {
 		add_shortcode( self::SHORTCODE, array( self::class, 'shortcode' ) );
+		add_action( 'init', array( self::class, 'register_block' ) );
+	}
+
+	/**
+	 * Register the "Dealer application" block; the server renders it with the same shortcode() as the shortcode.
+	 */
+	public static function register_block(): void {
+		register_block_type(
+			PERFDA_DIR . '/blocks/form',
+			array( 'render_callback' => array( self::class, 'shortcode' ) )
+		);
 	}
 
 	/**
