@@ -8,18 +8,15 @@ test.use( { javaScriptEnabled: false } );
 test( 'the form shows errors with typed values, then thanks', async ( { page, requestUtils } ) => {
 	await setPluginStatus( requestUtils, 'active' );
 	const created = await requestUtils.createPage( { title: 'Apply', content: '[perfda_form]', status: 'publish' } );
-	// Scripts are off, so rewrite the served HTML: every render (the error reload too) carries a 10-second-old
-	// signed token, above SpamGuard's 3-second minimum, with no sleep.
-	await page.route( ( url ) => url.pathname === new URL( created.link ).pathname, async ( route ) => {
-		const response = await route.fetch();
-		const key = formKey(); // read after a render: the key is created on first use
-		const body = ( await response.text() ).replace(
-			/(name="perfda_t" value=")[^"]*(")/,
-			`$1${ signedToken( 10, key ) }$2`
-		);
-		await route.fulfill( { response, body } );
-	} );
 	await page.goto( created.link );
+	// Scripts are off, so swap the time token in the posted body: each submit carries a token signed 10
+	// seconds ago, above SpamGuard's 3-second minimum, with no sleep. The key exists once the form has rendered.
+	const key = formKey();
+	await page.route( '**/admin-post.php', async ( route ) => {
+		const body = new URLSearchParams( route.request().postData() ?? '' );
+		body.set( 'perfda_t', signedToken( 10, key ) );
+		await route.continue( { postData: body.toString() } );
+	} );
 
 	await page.getByLabel( 'Company' ).fill( 'Kept Co' );
 	await page.getByLabel( 'Name' ).fill( '   ' ); // blank once trimmed; the browser's own required check passes
