@@ -18,6 +18,7 @@ Performant Dealer Applications is in development and not yet released.
 = 0.1.0 =
 * The form: put `[perfda_form]` on a page, or insert the "Dealer application" block (one per page). Five fields (name, company, email, phone, message); typed values and errors show again after a failed submit; the style loads only on that page.
 * Submitting the form stores one pending application and shows one answer; a repeat, or an email that already has a trade account, gets the same thanks and stores nothing. Developers can react to a new application with the action `perfda_application_created` (the application id).
+* Approval: each pending row has a trade-role menu with Approve and Decline; the list's bulk actions add Decline (no bulk approve). Approving creates a customer with the trade role and sends WordPress's set-password email, or adds the role to an existing user and keeps their other roles. Developers can react with the actions `perfda_after_approval` (user id, application id) and `perfda_after_decline` (application id), and refuse an approval with the filter `perfda_application_is_approvable` (return false or a `WP_Error`).
 * In development.
 * Activation creates the applications table and the default settings; uninstall removes them, unless "keep data" is set (on each site of a network).
 * Roles: the one rule for which roles a dealer may be given. Administrator-level roles are always refused. Developers can narrow the offered roles with the filter `perfda_trade_role_choices`; a filter cannot add a refused role.

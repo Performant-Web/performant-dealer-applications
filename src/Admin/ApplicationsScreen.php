@@ -8,6 +8,7 @@
 namespace Performant\DealerApplications\Admin;
 
 use Performant\DealerApplications\Applications;
+use Performant\DealerApplications\Approval;
 use Performant\DealerApplications\Settings;
 
 /**
@@ -45,23 +46,51 @@ final class ApplicationsScreen {
 	}
 
 	/**
-	 * Bulk delete from the list's form.
+	 * Bulk delete or decline from the list's form.
 	 */
 	public static function handle_bulk(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- verified in delete_and_redirect().
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- verified in bulk_and_redirect().
 		$action = '';
 		foreach ( array( 'action', 'action2' ) as $key ) {
-			if ( isset( $_POST[ $key ] ) && 'delete' === $_POST[ $key ] ) {
-				$action = 'delete';
+			$posted = isset( $_POST[ $key ] ) ? sanitize_key( wp_unslash( (string) $_POST[ $key ] ) ) : '';
+			if ( in_array( $posted, array( 'delete', 'decline' ), true ) ) {
+				$action = $posted;
 			}
 		}
-		if ( 'delete' !== $action ) {
+		if ( '' === $action ) {
 			return;
 		}
 		$ids   = isset( $_POST['ids'] ) && is_array( $_POST['ids'] ) ? array_map( 'absint', wp_unslash( $_POST['ids'] ) ) : array();
 		$nonce = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_wpnonce'] ) ) : '';
 		// phpcs:enable
-		self::delete_and_redirect( $ids, wp_verify_nonce( $nonce, 'bulk-applications' ) );
+		self::bulk_and_redirect( $action, $ids, wp_verify_nonce( $nonce, 'bulk-applications' ) );
+	}
+
+	/**
+	 * Decline the ids, or die with 403 when the nonce or capability fails.
+	 *
+	 * @param string    $action delete or decline.
+	 * @param int[]     $ids    Application ids.
+	 * @param int|false $valid  Result of wp_verify_nonce().
+	 */
+	private static function bulk_and_redirect( string $action, array $ids, $valid ): void {
+		if ( 'delete' === $action ) {
+			self::delete_and_redirect( $ids, $valid );
+		}
+		if ( ! $valid || ! current_user_can( Settings::capability() ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-dealer-applications' ), '', array( 'response' => 403 ) );
+		}
+		$declined = Approval::decline_many( $ids );
+		Approval::flash(
+			'success',
+			sprintf(
+				/* translators: %d: number of applications declined. */
+				_n( '%d application declined.', '%d applications declined.', $declined, 'performant-dealer-applications' ),
+				$declined
+			)
+		);
+		wp_safe_redirect( add_query_arg( 'page', self::SLUG, admin_url( 'admin.php' ) ), 303 );
+		exit;
 	}
 
 	/**
@@ -155,6 +184,14 @@ final class ApplicationsScreen {
 	 * Notices, views and the table.
 	 */
 	private static function render_list(): void {
+		$flash = Approval::take_flash();
+		if ( $flash ) {
+			printf(
+				'<div class="notice notice-%s is-dismissible"><p>%s</p></div>',
+				esc_attr( $flash['type'] ),
+				esc_html( $flash['message'] )
+			);
+		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only prints a count.
 		if ( isset( $_GET['perfda_gone'] ) ) {
 			$gone = absint( wp_unslash( $_GET['perfda_gone'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -177,5 +214,6 @@ final class ApplicationsScreen {
 		echo '<form method="post">';
 		$table->display();
 		echo '</form>';
+		$table->row_forms();
 	}
 }
