@@ -133,9 +133,126 @@ class ApplicationsScreenTest extends WP_UnitTestCase {
 		$this->seed( 10000, 'declined' );
 		$this->as_role( 'administrator' );
 		$this->assertStringContainsString( 'You have 10,000 applications, so the form is closed.', $this->render() );
-		ob_start();
-		do_action( 'admin_notices' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals
-		$this->assertStringNotContainsString( '10,000', (string) ob_get_clean() );
+		ApplicationsScreen::register(); // The hooks the plugin adds in the admin; the test case restores them.
+		foreach ( array( 'admin_notices', 'all_admin_notices' ) as $hook ) {
+			foreach ( $GLOBALS['wp_filter'][ $hook ]->callbacks ?? array() as $callbacks ) {
+				foreach ( $callbacks as $cb ) {
+					$fn = $cb['function'];
+					$this->assertFalse(
+						is_array( $fn ) && is_string( $fn[0] ) && str_contains( $fn[0], 'Performant\\DealerApplications\\Admin\\Applications' ),
+						"No callback of ours on $hook."
+					);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Post a bulk action as WP_List_Table does, and return the redirect or '' when it returned.
+	 *
+	 * @param array<string,string> $post Extra $_POST keys.
+	 */
+	private function bulk( array $post ): string {
+		$_POST = $post;
+		try {
+			ApplicationsScreen::handle_bulk();
+		} catch ( \RuntimeException $e ) {
+			return $e->getMessage();
+		}
+		return '';
+	}
+
+	/**
+	 * The ids in the table.
+	 *
+	 * @return int[] Ids, oldest first.
+	 */
+	private function ids(): array {
+		return array_reverse( array_map( static fn( $r ) => (int) $r['id'], Applications::list( null, 1, 100 ) ) );
+	}
+
+	public function test_bulk_delete_removes_posted_ids_only(): void {
+		$this->seed( 3 );
+		$ids = $this->ids();
+		$this->as_role( 'shop_manager' );
+		$out = $this->bulk(
+			array(
+				'action'   => 'delete',
+				'action2'  => '-1',
+				'ids'      => array( (string) $ids[0], (string) $ids[1] ),
+				'_wpnonce' => wp_create_nonce( 'bulk-applications' ),
+			)
+		);
+		$this->assertStringContainsString( 'perfda_gone=2', $out );
+		$this->assertNull( Applications::get( $ids[0] ) );
+		$this->assertNull( Applications::get( $ids[1] ) );
+		$this->assertNotNull( Applications::get( $ids[2] ) );
+	}
+
+	public function test_bulk_delete_from_bottom_selector(): void {
+		$this->seed( 1 );
+		$ids = $this->ids();
+		$this->as_role( 'shop_manager' );
+		$out = $this->bulk(
+			array(
+				'action'   => '-1',
+				'action2'  => 'delete',
+				'ids'      => array( (string) $ids[0] ),
+				'_wpnonce' => wp_create_nonce( 'bulk-applications' ),
+			)
+		);
+		$this->assertStringContainsString( 'perfda_gone=1', $out );
+		$this->assertNull( Applications::get( $ids[0] ) );
+	}
+
+	public function test_bulk_delete_without_nonce_is_refused(): void {
+		$this->seed( 2 );
+		$ids = $this->ids();
+		$this->as_role( 'shop_manager' );
+		$this->assertSame(
+			'die:403',
+			$this->bulk(
+				array(
+					'action' => 'delete',
+					'ids'    => array_map( 'strval', $ids ),
+				)
+			)
+		);
+		$this->assertSame( $ids, $this->ids() );
+	}
+
+	public function test_bulk_delete_by_subscriber_is_refused(): void {
+		$this->seed( 2 );
+		$ids = $this->ids();
+		$this->as_role( 'subscriber' );
+		$this->assertSame(
+			'die:403',
+			$this->bulk(
+				array(
+					'action'   => 'delete',
+					'ids'      => array_map( 'strval', $ids ),
+					'_wpnonce' => wp_create_nonce( 'bulk-applications' ),
+				)
+			)
+		);
+		$this->assertSame( $ids, $this->ids() );
+	}
+
+	public function test_bulk_unknown_action_does_nothing(): void {
+		$this->seed( 2 );
+		$ids = $this->ids();
+		$this->as_role( 'shop_manager' );
+		$this->assertSame(
+			'',
+			$this->bulk(
+				array(
+					'action'   => 'approve',
+					'ids'      => array_map( 'strval', $ids ),
+					'_wpnonce' => wp_create_nonce( 'bulk-applications' ),
+				)
+			)
+		);
+		$this->assertSame( $ids, $this->ids() );
 	}
 
 	public function test_delete_needs_nonce_and_capability(): void {
