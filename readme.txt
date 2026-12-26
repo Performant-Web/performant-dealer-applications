@@ -16,6 +16,7 @@ Performant Dealer Applications is in development and not yet released.
 == Changelog ==
 
 = 0.1.0 =
+* The form: put `[perfda_form]` on a page. Five fields (name, company, email, phone, message); typed values and errors show again after a failed submit; the style loads only on that page.
 * In development.
 * Activation creates the applications table and the default settings; uninstall removes them, unless "keep data" is set (on each site of a network).
 * Roles: the one rule for which roles a dealer may be given. Administrator-level roles are always refused. Developers can narrow the offered roles with the filter `perfda_trade_role_choices`; a filter cannot add a refused role.
