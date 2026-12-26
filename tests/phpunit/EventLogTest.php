@@ -97,10 +97,12 @@ class EventLogTest extends WP_UnitTestCase {
 	}
 
 	public function test_entries_older_than_30_days_are_pruned_on_write(): void {
-		EventLog::add( 'old', array(), time() - 31 * DAY_IN_SECONDS );
+		// An hour either side of the 30-day line, so a window of 29 or 31 days changes the result.
+		EventLog::add( 'old', array(), time() - 30 * DAY_IN_SECONDS - HOUR_IN_SECONDS );
+		EventLog::add( 'kept', array(), time() - 30 * DAY_IN_SECONDS + HOUR_IN_SECONDS );
 		EventLog::add( 'new', array(), time() - 29 * DAY_IN_SECONDS );
 		EventLog::flush();
-		$this->assertSame( array( 'new' ), array_column( EventLog::all(), 1 ) );
+		$this->assertSame( array( 'kept', 'new' ), array_column( EventLog::all(), 1 ) );
 	}
 
 	public function test_a_request_that_logs_nothing_runs_no_query_on_the_log(): void {

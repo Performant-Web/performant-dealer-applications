@@ -357,7 +357,11 @@ class MailerTest extends WP_UnitTestCase {
 		$this->resend_as( $id, null );
 		$this->assertCount( 1, $this->mails );
 		$this->assertSame( 'ann@example.com', $this->mails[0]['to'] );
-		$this->assertStringNotContainsString( 'A private note.', $this->mails[0]['message'] );
+		// The exact body: any note at all, not only the typed one, would change it.
+		$this->assertSame(
+			"Hello Ann Lee,\n\nThank you for applying for a trade account at Tile & Co. We are not able to approve it.\n\nKind regards,\nTile & Co",
+			$this->mails[0]['message']
+		);
 	}
 
 	public function test_send_again_without_a_nonce_or_as_a_subscriber_dies_with_403_and_sends_nothing(): void {
