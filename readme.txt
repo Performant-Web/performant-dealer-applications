@@ -13,6 +13,12 @@ A become-a-dealer form for WooCommerce. You approve or decline each application,
 
 Performant Dealer Applications is in development and not yet released.
 
+== Privacy ==
+
+Applications are stored in your site's own database: the applicant's name, company, email address, phone number and message, with the date and your decision. Nothing is sent to an outside service. Declined applications are deleted after the retention days; approved and pending ones stay until you or the eraser delete them.
+
+The plugin adds to WordPress's own privacy tools: Tools → Export Personal Data includes an email's applications, Tools → Erase Personal Data deletes them and says how many (the WordPress user is left to WordPress's own eraser), and the Privacy Policy guide suggests text naming what is stored, why, the retention days and that nothing leaves your site.
+
 == Changelog ==
 
 = 0.1.0 =
@@ -27,3 +33,4 @@ Performant Dealer Applications is in development and not yet released.
 * Emails: when an email cannot be sent the application shows "Email not sent" with a "Send again" action; the decision stands. Sent and failed emails are logged by application id only (no names or addresses), 200 lines for 30 days.
 * Retention: once a day, declined applications decided more than the retention days ago are deleted, 100 at a time for at most 20 seconds, carrying on a minute later when there are more; the count is logged. Pending and approved applications are never deleted by retention; 0 days keeps declined ones until you delete them.
 * Spam protection: a hidden honeypot field, a signed time token (no nonce, so cached pages work) and rate limits of 5 submissions an hour per address and 3 a day per email. Nothing leaves your site. Developers can change the limits with the filter `perfda_form_limits` (keys `per_address`, `address_window`, `per_email`, `email_window`). The address used is `REMOTE_ADDR` only; behind a proxy that does not restore the visitor address, raise `per_address` with that filter.
+* Privacy: WordPress's personal-data exporter includes an email's dealer applications (every field, status and dates), the eraser deletes them, 50 a call, and reports how many (the user account is untouched), and the Privacy Policy guide suggests text that names the fields, the retention days and that nothing is sent to another service.

@@ -146,6 +146,26 @@ class ApplicationsTest extends WP_UnitTestCase {
 		$this->assertSame( array( $a, $b ), array_column( Applications::find_by_email( 'A@example.com' ), 'id' ) );
 	}
 
+	public function test_find_by_email_pages_by_id(): void {
+		$ids = array();
+		for ( $i = 0; $i < 5; $i++ ) {
+			$ids[] = $this->make( array( 'email' => 'a@example.com' ) );
+		}
+		$this->assertSame( array_slice( $ids, 0, 2 ), array_column( Applications::find_by_email( 'a@example.com', 1, 2 ), 'id' ) );
+		$this->assertSame( array_slice( $ids, 4, 1 ), array_column( Applications::find_by_email( 'a@example.com', 3, 2 ), 'id' ) );
+	}
+
+	public function test_delete_by_email_deletes_up_to_the_limit_of_that_email_only(): void {
+		$this->make( array( 'email' => 'a@example.com' ) );
+		$this->make( array( 'email' => 'a@example.com' ) );
+		$this->make( array( 'email' => 'a@example.com' ) );
+		$this->make( array( 'email' => 'b@example.com' ) );
+		$this->assertSame( 2, Applications::delete_by_email( 'A@example.com', 2 ) );
+		$this->assertSame( 1, Applications::delete_by_email( 'a@example.com', 2 ) );
+		$this->assertSame( 0, Applications::delete_by_email( 'a@example.com', 2 ) );
+		$this->assertCount( 1, Applications::find_by_email( 'b@example.com' ) );
+	}
+
 	public function test_mail_status_and_delete(): void {
 		$id = $this->make();
 		Applications::set_mail_status( $id, 'failed' );
@@ -180,6 +200,7 @@ class ApplicationsTest extends WP_UnitTestCase {
 		$this->assertNull( Applications::get( 1 ) );
 		$this->assertFalse( Applications::has_pending_for_email( 'a@example.com' ) );
 		$this->assertSame( array(), Applications::find_by_email( 'a@example.com' ) );
+		$this->assertSame( 0, Applications::delete_by_email( 'a@example.com' ) );
 		$this->assertSame( array(), Applications::list( null, 1 ) );
 		$this->assertSame( 0, Applications::counts()['all'] );
 		$this->assertSame( 0, Applications::total() );
