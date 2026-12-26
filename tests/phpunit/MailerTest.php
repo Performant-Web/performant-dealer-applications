@@ -12,6 +12,7 @@ namespace Performant\DealerApplications\Tests;
 use Performant\DealerApplications\Applications;
 use Performant\DealerApplications\Approval;
 use Performant\DealerApplications\Lifecycle;
+use Performant\DealerApplications\Mailer;
 use Performant\DealerApplications\Settings;
 use Performant\DealerApplications\Submission;
 use WP_UnitTestCase;
@@ -299,5 +300,94 @@ class MailerTest extends WP_UnitTestCase {
 		} catch ( \RuntimeException $e ) {
 			unset( $e ); // Every answer redirects.
 		}
+	}
+
+	/**
+	 * Run the Send again handler as a user.
+	 *
+	 * @param int      $id    Application id.
+	 * @param int|null $user  User id, or null for an administrator with the capability.
+	 * @param bool     $nonce Whether to send a valid nonce.
+	 */
+	private function resend_as( int $id, ?int $user, bool $nonce = true ): void {
+		wp_set_current_user( $user ?? self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		if ( null === $user ) {
+			wp_get_current_user()->add_cap( 'manage_woocommerce' );
+		}
+		$_POST = array( 'perfda_id' => (string) $id );
+		if ( $nonce ) {
+			$_POST['_wpnonce'] = wp_create_nonce( Mailer::resend_nonce_action( $id ) );
+		}
+		try {
+			Mailer::handle_resend();
+		} catch ( \RuntimeException $e ) {
+			unset( $e ); // The redirect back to the list.
+		}
+	}
+
+	public function test_a_failed_email_shows_on_the_list_and_send_again_sends_it(): void {
+		$id                = $this->application();
+		$this->mail_result = false;
+		do_action( 'perfda_application_created', $id );
+		$this->assertSame( 'failed', Applications::get( $id )['mail_status'] );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$table = new \Performant\DealerApplications\Admin\ApplicationsTable();
+		$table->prepare_items();
+		ob_start();
+		$table->display();
+		$table->row_forms();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'Email not sent', $html );
+		$this->assertStringContainsString( 'Send again', $html );
+		$this->assertStringContainsString( 'value="perfda_resend"', $html );
+
+		$this->mail_result = true;
+		$this->mails       = array();
+		$this->resend_as( $id, null );
+		$this->assertCount( 1, $this->mails );
+		$this->assertSame( 'owner@example.com', $this->mails[0]['to'] );
+		$this->assertSame( 'sent', Applications::get( $id )['mail_status'] );
+	}
+
+	public function test_send_again_for_a_declined_application_sends_the_decline_email_without_a_note(): void {
+		$id = $this->application();
+		Approval::decline( $id, 'A private note.' );
+		$this->mails = array();
+		$this->resend_as( $id, null );
+		$this->assertCount( 1, $this->mails );
+		$this->assertSame( 'ann@example.com', $this->mails[0]['to'] );
+		$this->assertStringNotContainsString( 'A private note.', $this->mails[0]['message'] );
+	}
+
+	public function test_send_again_without_a_nonce_or_as_a_subscriber_dies_with_403_and_sends_nothing(): void {
+		$id                = $this->application();
+		$this->mail_result = false;
+		do_action( 'perfda_application_created', $id );
+		$this->mails       = array();
+		$this->mail_result = true;
+
+		$code = 0;
+		add_filter(
+			'wp_die_handler',
+			static function () use ( &$code ) {
+				return static function ( $message, $title, $args ) use ( &$code ) {
+					$code = (int) $args['response'];
+					throw new \RuntimeException( 'died' );
+				};
+			},
+			PHP_INT_MAX
+		);
+		foreach ( array( array( null, false ), array( self::factory()->user->create( array( 'role' => 'subscriber' ) ), true ) ) as $case ) {
+			$code = 0;
+			try {
+				$this->resend_as( $id, $case[0], $case[1] );
+			} catch ( \RuntimeException $e ) {
+				unset( $e );
+			}
+			$this->assertSame( 403, $code );
+		}
+		$this->assertCount( 0, $this->mails );
+		$this->assertSame( 'failed', Applications::get( $id )['mail_status'] );
 	}
 }

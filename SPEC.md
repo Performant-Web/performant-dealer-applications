@@ -165,6 +165,7 @@ Words used below: an *application* is one stored row, with status `pending`, `ap
 | Time-token key | option `perfda_form_key` (random, autoload off) | made at activation | yes |
 | Rate-limit counters | transients `perfda_rl_*` (hash of address, never the address) | none | yes (expire in 1 hour or 1 day) |
 | Keep data on uninstall | option `perfda_keep_data` | off | yes |
+| Event log | option `perfda_log` (autoload off; 200 lines, 30 days; ids and counts only) | none | yes |
 | Schema version | option `perfda_db_version` | set on activation | yes |
 
 - **Hooks and REST:** no custom REST routes; the form posts to `admin-post.php` (action `perfda_apply`, for logged-out and logged-in visitors, no nonce, checks per F2). Admin actions use `admin-post.php` with a nonce and `manage_woocommerce`. Filters: `perfda_form_limits`, `perfda_application_is_approvable`, `perfda_trade_role_choices`, `perfda_capability` (default `manage_woocommerce`). Actions: `perfda_application_created`, `perfda_after_approval`, `perfda_after_decline`. These are the public names and are documented in the readme.
