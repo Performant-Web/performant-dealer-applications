@@ -108,20 +108,41 @@ final class Applications {
 	}
 
 	/**
-	 * Every application for an email, oldest id first (for the privacy tools).
+	 * One page of an email's applications, oldest id first (for the privacy tools, F7).
 	 *
-	 * @param string $email Email address.
+	 * @param string $email    Email address (matched lower-cased, as stored).
+	 * @param int    $page     Page number from 1.
+	 * @param int    $per_page Rows per page.
 	 * @return array<int,array<string,mixed>>
 	 */
-	public static function find_by_email( string $email ): array {
+	public static function find_by_email( string $email, int $page = 1, int $per_page = 50 ): array {
 		global $wpdb;
-		$rows = self::quietly(
+		$per_page = max( 1, $per_page );
+		$offset   = ( max( 1, $page ) - 1 ) * $per_page;
+		$rows     = self::quietly(
 			fn() => $wpdb->get_results(
-				$wpdb->prepare( 'SELECT * FROM %i WHERE email = %s ORDER BY id ASC', Lifecycle::table_name(), strtolower( $email ) ),
+				$wpdb->prepare( 'SELECT * FROM %i WHERE email = %s ORDER BY id ASC LIMIT %d OFFSET %d', Lifecycle::table_name(), strtolower( $email ), $per_page, $offset ),
 				ARRAY_A
 			)
 		);
 		return is_array( $rows ) ? array_map( array( self::class, 'cast' ), $rows ) : array();
+	}
+
+	/**
+	 * Delete up to $limit of an email's applications, any status, oldest id first (the eraser, F7).
+	 *
+	 * @param string $email Email address (matched lower-cased, as stored).
+	 * @param int    $limit Most rows to delete.
+	 * @return int Rows deleted.
+	 */
+	public static function delete_by_email( string $email, int $limit = 50 ): int {
+		global $wpdb;
+		$deleted = self::quietly(
+			fn() => $wpdb->query(
+				$wpdb->prepare( 'DELETE FROM %i WHERE email = %s ORDER BY id ASC LIMIT %d', Lifecycle::table_name(), strtolower( $email ), max( 1, $limit ) )
+			)
+		);
+		return is_int( $deleted ) ? $deleted : 0;
 	}
 
 	/**
