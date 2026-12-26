@@ -31,6 +31,13 @@ final class Applications {
 	private const MAIL_STATUSES = array( '', 'sent', 'failed' );
 
 	/**
+	 * Rows stored by this request, by id, so the owner email needs no read (SPEC §10: four queries).
+	 *
+	 * @var array<int,array<string,mixed>>
+	 */
+	private static array $inserted = array();
+
+	/**
 	 * Store a new pending application.
 	 *
 	 * @param array<string,mixed> $fields name, company, email, phone, message.
@@ -49,7 +56,26 @@ final class Applications {
 		$wpdb->suppress_errors( true );
 		$done = $wpdb->insert( Lifecycle::table_name(), $row );
 		$wpdb->suppress_errors( false );
-		return $done ? (int) $wpdb->insert_id : 0;
+		if ( ! $done ) {
+			return 0;
+		}
+		$id                    = (int) $wpdb->insert_id;
+		$unset                 = array(
+			'decided_at' => null,
+			'user_id'    => null,
+		);
+		self::$inserted[ $id ] = self::cast( array( 'id' => $id ) + $row + $unset );
+		return $id;
+	}
+
+	/**
+	 * An application as this request stored it, without a query; else read it.
+	 *
+	 * @param int $id Application id.
+	 * @return array<string,mixed>|null
+	 */
+	public static function just_inserted( int $id ): ?array {
+		return self::$inserted[ $id ] ?? self::get( $id );
 	}
 
 	/**

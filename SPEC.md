@@ -149,7 +149,7 @@ Words used below: an *application* is one stored row, with status `pending`, `ap
    - [ ] Given the Privacy Policy guide, then it suggests text naming what is stored, why, the retention setting, and that no outside service is used.
 8. **F8 Developer hooks:**
    - [ ] Given `perfda_application_is_approvable( bool, array $application )` returns false, then Approve is refused with its message.
-   - [ ] Given `perfda_after_approval` and `perfda_after_decline` actions, then each fires once per decision with the ids.
+   - [ ] Given `perfda_after_approval` and `perfda_after_decline` actions, then each fires once per decision with the ids. `perfda_after_decline( int $application_id, string $note )` also passes the owner's optional message to the applicant (`''` for bulk decline); the note is emailed, never stored.
 
 ## 9. Design
 

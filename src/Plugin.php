@@ -31,6 +31,7 @@ final class Plugin {
 		Lifecycle::register();
 		Form::register();
 		Submission::register();
+		Mailer::register();
 		if ( is_admin() ) {
 			Approval::register();
 			Admin\ApplicationsScreen::register();
