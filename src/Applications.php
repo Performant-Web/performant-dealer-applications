@@ -1,0 +1,267 @@
+<?php
+/**
+ * The applications table's one reader and writer, with the status rules (SPEC §9, F3).
+ *
+ * @package Performant\DealerApplications
+ */
+
+namespace Performant\DealerApplications;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- this class is the table's one reader and writer; rows are read fresh on purpose (a decision must see the current status).
+
+/**
+ * Nothing else reads or writes the applications table. No method raises an error or exception:
+ * when the table is missing each returns its empty value.
+ */
+final class Applications {
+
+	/**
+	 * Most rows the table may hold; the caller checks is_full() before insert().
+	 */
+	public const CAP = 10000;
+
+	/**
+	 * Statuses a pending application can move to.
+	 */
+	private const DECISIONS = array( 'approved', 'declined' );
+
+	/**
+	 * Values of mail_status.
+	 */
+	private const MAIL_STATUSES = array( '', 'sent', 'failed' );
+
+	/**
+	 * Store a new pending application.
+	 *
+	 * @param array<string,mixed> $fields name, company, email, phone, message.
+	 * @return int The new id, or 0 on failure.
+	 */
+	public static function insert( array $fields ): int {
+		global $wpdb;
+		$row = array(
+			'status'      => 'pending',
+			'created_at'  => gmdate( 'Y-m-d H:i:s' ),
+			'mail_status' => '',
+		);
+		foreach ( array( 'name', 'company', 'email', 'phone', 'message' ) as $key ) {
+			$row[ $key ] = isset( $fields[ $key ] ) ? (string) $fields[ $key ] : '';
+		}
+		$wpdb->suppress_errors( true );
+		$done = $wpdb->insert( Lifecycle::table_name(), $row );
+		$wpdb->suppress_errors( false );
+		return $done ? (int) $wpdb->insert_id : 0;
+	}
+
+	/**
+	 * Read one application.
+	 *
+	 * @param int $id Application id.
+	 * @return array<string,mixed>|null
+	 */
+	public static function get( int $id ): ?array {
+		global $wpdb;
+		$row = self::quietly(
+			fn() => $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', Lifecycle::table_name(), $id ), ARRAY_A )
+		);
+		return is_array( $row ) ? self::cast( $row ) : null;
+	}
+
+	/**
+	 * Whether a pending application exists for the email (case-insensitive).
+	 *
+	 * @param string $email Email address.
+	 */
+	public static function has_pending_for_email( string $email ): bool {
+		global $wpdb;
+		$found = self::quietly(
+			fn() => $wpdb->get_var(
+				$wpdb->prepare( "SELECT id FROM %i WHERE email = %s AND status = 'pending' LIMIT 1", Lifecycle::table_name(), strtolower( $email ) )
+			)
+		);
+		return null !== $found && '' !== $found;
+	}
+
+	/**
+	 * Every application for an email, oldest id first (for the privacy tools).
+	 *
+	 * @param string $email Email address.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function find_by_email( string $email ): array {
+		global $wpdb;
+		$rows = self::quietly(
+			fn() => $wpdb->get_results(
+				$wpdb->prepare( 'SELECT * FROM %i WHERE email = %s ORDER BY id ASC', Lifecycle::table_name(), strtolower( $email ) ),
+				ARRAY_A
+			)
+		);
+		return is_array( $rows ) ? array_map( array( self::class, 'cast' ), $rows ) : array();
+	}
+
+	/**
+	 * One page of applications, newest first.
+	 *
+	 * @param string|null $status   pending, approved, declined, or null for all.
+	 * @param int         $page     Page number from 1.
+	 * @param int         $per_page Rows per page.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function list( ?string $status, int $page, int $per_page = 20 ): array {
+		global $wpdb;
+		$per_page = max( 1, $per_page );
+		$offset   = ( max( 1, $page ) - 1 ) * $per_page;
+		$table    = Lifecycle::table_name();
+		$rows     = self::quietly(
+			function () use ( $wpdb, $status, $table, $per_page, $offset ) {
+				if ( null === $status ) {
+					$sql = $wpdb->prepare( 'SELECT * FROM %i ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d', $table, $per_page, $offset );
+				} else {
+					$sql = $wpdb->prepare( 'SELECT * FROM %i WHERE status = %s ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d', $table, $status, $per_page, $offset );
+				}
+				return $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared in both branches above.
+			}
+		);
+		return is_array( $rows ) ? array_map( array( self::class, 'cast' ), $rows ) : array();
+	}
+
+	/**
+	 * Row counts by status, in one query.
+	 *
+	 * @return array{all:int,pending:int,approved:int,declined:int}
+	 */
+	public static function counts(): array {
+		global $wpdb;
+		$counts = array(
+			'all'      => 0,
+			'pending'  => 0,
+			'approved' => 0,
+			'declined' => 0,
+		);
+		$rows   = self::quietly(
+			fn() => $wpdb->get_results( $wpdb->prepare( 'SELECT status, COUNT(*) AS n FROM %i GROUP BY status', Lifecycle::table_name() ), ARRAY_A )
+		);
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$n              = (int) $row['n'];
+			$counts['all'] += $n;
+			if ( isset( $counts[ $row['status'] ] ) ) {
+				$counts[ $row['status'] ] = $n;
+			}
+		}
+		return $counts;
+	}
+
+	/**
+	 * Number of rows.
+	 */
+	public static function total(): int {
+		global $wpdb;
+		return (int) self::quietly(
+			fn() => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', Lifecycle::table_name() ) )
+		);
+	}
+
+	/**
+	 * Whether the row cap is reached.
+	 */
+	public static function is_full(): bool {
+		return self::total() >= self::CAP;
+	}
+
+	/**
+	 * Delete one application.
+	 *
+	 * @param int $id Application id.
+	 */
+	public static function delete( int $id ): bool {
+		global $wpdb;
+		$done = self::quietly( fn() => $wpdb->delete( Lifecycle::table_name(), array( 'id' => $id ), array( '%d' ) ) );
+		return 1 === $done;
+	}
+
+	/**
+	 * Record whether the applicant's email was sent.
+	 *
+	 * @param int    $id     Application id.
+	 * @param string $status '', 'sent' or 'failed'.
+	 */
+	public static function set_mail_status( int $id, string $status ): void {
+		global $wpdb;
+		if ( ! in_array( $status, self::MAIL_STATUSES, true ) ) {
+			return;
+		}
+		self::quietly( fn() => $wpdb->update( Lifecycle::table_name(), array( 'mail_status' => $status ), array( 'id' => $id ), array( '%s' ), array( '%d' ) ) );
+	}
+
+	/**
+	 * Decide a pending application. True for exactly one of any number of simultaneous callers.
+	 *
+	 * @param int      $id      Application id.
+	 * @param string   $to      approved or declined.
+	 * @param int|null $user_id The user the approval created or changed.
+	 */
+	public static function decide( int $id, string $to, ?int $user_id = null ): bool {
+		global $wpdb;
+		if ( ! in_array( $to, self::DECISIONS, true ) ) {
+			return false;
+		}
+		$changed = self::quietly(
+			fn() => $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE %i SET status = %s, decided_at = %s, user_id = IF(%d = 0, NULL, %d) WHERE id = %d AND status = 'pending'",
+					Lifecycle::table_name(),
+					$to,
+					gmdate( 'Y-m-d H:i:s' ),
+					(int) $user_id,
+					(int) $user_id,
+					$id
+				)
+			)
+		);
+		return 1 === $changed;
+	}
+
+	/**
+	 * Undo an approval whose follow-up step failed after claiming the row.
+	 *
+	 * @param int $id Application id.
+	 */
+	public static function revert_to_pending( int $id ): bool {
+		global $wpdb;
+		$changed = self::quietly(
+			fn() => $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE %i SET status = 'pending', decided_at = NULL, user_id = NULL WHERE id = %d AND status = 'approved'",
+					Lifecycle::table_name(),
+					$id
+				)
+			)
+		);
+		return 1 === $changed;
+	}
+
+	/**
+	 * Run a query with database errors silenced, so a missing table gives the empty value.
+	 *
+	 * @param callable $query The query.
+	 * @return mixed
+	 */
+	private static function quietly( callable $query ) {
+		global $wpdb;
+		$wpdb->suppress_errors( true );
+		$result = $query();
+		$wpdb->suppress_errors( false );
+		return $result;
+	}
+
+	/**
+	 * Give id and user_id their integer types.
+	 *
+	 * @param array<string,mixed> $row A database row.
+	 * @return array<string,mixed>
+	 */
+	private static function cast( array $row ): array {
+		$row['id']      = (int) $row['id'];
+		$row['user_id'] = null === $row['user_id'] ? null : (int) $row['user_id'];
+		return $row;
+	}
+}
