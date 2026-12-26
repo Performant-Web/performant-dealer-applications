@@ -1,0 +1,16 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "perfda/form",
+	"title": "Dealer application",
+	"category": "widgets",
+	"description": "A form for visitors to apply for a trade account.",
+	"keywords": [ "dealer", "wholesale", "trade", "application" ],
+	"textdomain": "performant-dealer-applications",
+	"supports": {
+		"html": false,
+		"multiple": false,
+		"reusable": false
+	},
+	"editorScript": "file:./editor.js"
+}

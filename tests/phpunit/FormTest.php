@@ -94,4 +94,30 @@ class FormTest extends WP_UnitTestCase {
 		$this->assertTrue( wp_style_is( Form::STYLE, 'enqueued' ) );
 		$this->assertLessThanOrEqual( 2048, filesize( PERFDA_DIR . '/assets/form.css' ) );
 	}
+
+	public function test_block_is_registered(): void {
+		$this->assertTrue( \WP_Block_Type_Registry::get_instance()->is_registered( 'perfda/form' ) );
+	}
+
+	public function test_block_renders_the_shortcode_html(): void {
+		$this->assertSame(
+			do_shortcode( '[perfda_form]' ),
+			do_blocks( '<!-- wp:perfda/form /-->' )
+		);
+		$this->assertTrue( wp_style_is( Form::STYLE, 'enqueued' ) );
+	}
+
+	public function test_block_adds_no_front_end_script_or_style(): void {
+		$type = \WP_Block_Type_Registry::get_instance()->get_registered( 'perfda/form' );
+		$this->assertNotNull( $type );
+		$this->assertSame( array(), $type->script_handles );
+		$this->assertSame( array(), $type->view_script_handles );
+		$this->assertSame( array(), $type->style_handles );
+	}
+
+	public function test_page_without_the_block_enqueues_nothing(): void {
+		do_blocks( '<!-- wp:paragraph --><p>Hello</p><!-- /wp:paragraph -->' );
+		$this->assertFalse( wp_style_is( Form::STYLE, 'enqueued' ) );
+		$this->assertFalse( wp_script_is( 'perfda-form', 'enqueued' ) );
+	}
 }
