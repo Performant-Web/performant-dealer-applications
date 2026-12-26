@@ -153,7 +153,7 @@ Words used below: an *application* is one stored row, with status `pending`, `ap
 
 ## 9. Design
 
-- **Components** (12, one job each; CORE excluded): `Lifecycle` (activation, uninstall, version check; CORE C12), `Settings` (owner address, trade roles, retention, keep data, the form key and the capability), `Applications` (the table's one reader and writer, with the status rules), `Form` (shortcode and block render, the field list), `Submission` (reads a POST, validates, stores, returns the one response), `SpamGuard` (honeypot, signed time token, rate limit), `Roles` (the one rule that says which roles may be granted), `Approval` (approve and decline, creating or updating the user; the only code that touches users), `Mailer` (the three emails, send-again), `Admin\ApplicationsScreen` (list, actions, bulk), `Admin\SettingsScreen`, `Privacy` (exporter, eraser, policy text; uses CORE C13), `Retention` (the daily batch via CORE C5).
+- **Components** (14, one job each; CORE excluded): `Lifecycle` (activation, uninstall, version check; CORE C12), `Settings` (owner address, trade roles, retention, keep data, the form key and the capability), `Applications` (the table's one reader and writer, with the status rules), `Form` (shortcode and block render, the field list), `Submission` (reads a POST, validates, stores, returns the one response), `SpamGuard` (honeypot, signed time token, rate limit), `Roles` (the one rule that says which roles may be granted), `Approval` (approve and decline, creating or updating the user; the only code that touches users), `Mailer` (the three emails, send-again), `Admin\ApplicationsScreen` (menu, delete and bulk handlers, notices), `Admin\ApplicationsTable` (the `WP_List_Table`: columns, status views, row actions, the decision controls, bulk actions), `Admin\SettingsScreen`, `Privacy` (exporter, eraser, policy text; uses CORE C13), `Retention` (the daily batch via CORE C5).
 - **Data:**
 
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
@@ -176,7 +176,7 @@ Words used below: an *application* is one stored row, with status `pending`, `ap
 | --- | --- | --- |
 | `Form`, `Submission` | F1 | visitor, customer |
 | `SpamGuard` | F2 | visitor |
-| `Applications`, `Admin\ApplicationsScreen` | F3, F6 | shop_manager, administrator |
+| `Applications`, `Admin\ApplicationsScreen`, `Admin\ApplicationsTable` | F3, F6 | shop_manager, administrator |
 | `Roles`, `Admin\SettingsScreen`, `Settings` | F5, F3 | administrator |
 | `Approval` | F3, F5, F8 | shop_manager, administrator |
 | `Mailer` | F4 | owner, applicant |
