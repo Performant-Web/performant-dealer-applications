@@ -12,6 +12,7 @@ namespace Performant\DealerApplications\Tests;
 use Performant\DealerApplications\Applications;
 use Performant\DealerApplications\Approval;
 use Performant\DealerApplications\Lifecycle;
+use Performant\DealerApplications\Mailer;
 use Performant\DealerApplications\Settings;
 use WP_UnitTestCase;
 
@@ -42,6 +43,9 @@ class ApprovalTest extends WP_UnitTestCase {
 		add_role( self::TRADE, 'Dealer', array( 'read' => true ) );
 		Settings::set_trade_roles( array( self::TRADE ) );
 		$this->mails = array();
+		// These tests count WordPress's own emails; MailerTest covers ours.
+		remove_action( 'perfda_after_approval', array( Mailer::class, 'on_approved' ) );
+		remove_action( 'perfda_after_decline', array( Mailer::class, 'on_declined' ) );
 		add_filter(
 			'pre_wp_mail',
 			function ( $pre, $atts ) {

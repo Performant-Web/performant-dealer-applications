@@ -17,6 +17,16 @@ final class Approval {
 	public const DECLINE_ACTION = 'perfda_decline';
 	public const NOTICE_PREFIX  = 'perfda_notice_';
 
+	/** Longest decline note, in characters. */
+	public const NOTE_MAX = 500;
+
+	/**
+	 * Users this request created, so the approval email can mention the set-password email.
+	 *
+	 * @var array<int,true>
+	 */
+	private static array $created = array();
+
 	/**
 	 * Nonce action for one application's Approve and Decline buttons.
 	 *
@@ -49,8 +59,10 @@ final class Approval {
 	 * Decline one application from admin-post.php.
 	 */
 	public static function handle_decline(): void {
-		$id     = self::authorise_request();
-		$result = self::decline( $id );
+		$id = self::authorise_request();
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorise_request().
+		$note   = isset( $_POST['perfda_note'] ) ? sanitize_textarea_field( wp_unslash( (string) $_POST['perfda_note'] ) ) : '';
+		$result = self::decline( $id, mb_substr( $note, 0, self::NOTE_MAX ) );
 		self::finish( $result['ok'] ? 'success' : 'error', $result['message'] );
 	}
 
@@ -117,19 +129,21 @@ final class Approval {
 	/**
 	 * Decline a pending application.
 	 *
-	 * @param int $id Application id.
+	 * @param int    $id   Application id.
+	 * @param string $note The owner's message to the applicant, or ''. Emailed, never stored.
 	 * @return array{ok:bool,message:string}
 	 */
-	public static function decline( int $id ): array {
+	public static function decline( int $id, string $note = '' ): array {
 		if ( ! Applications::decide( $id, 'declined' ) ) {
 			return self::result( false, __( 'Already decided.', 'performant-dealer-applications' ) );
 		}
 		/**
 		 * Fires once for each declined application.
 		 *
-		 * @param int $application_id The application.
+		 * @param int    $application_id The application.
+		 * @param string $note           The owner's message to the applicant, or '' (bulk decline).
 		 */
-		do_action( 'perfda_after_decline', $id );
+		do_action( 'perfda_after_decline', $id, $note );
 		return self::result( true, __( 'Application declined.', 'performant-dealer-applications' ) );
 	}
 
@@ -198,8 +212,18 @@ final class Approval {
 			return $user_id;
 		}
 		( new \WP_User( $user_id ) )->add_role( $role );
+		self::$created[ (int) $user_id ] = true;
 		wp_new_user_notification( $user_id, null, 'user' );
 		return (int) $user_id;
+	}
+
+	/**
+	 * Whether this request's approval created the user (rather than adding the role to an existing one).
+	 *
+	 * @param int $user_id User id.
+	 */
+	public static function created_user( int $user_id ): bool {
+		return isset( self::$created[ $user_id ] );
 	}
 
 	/**

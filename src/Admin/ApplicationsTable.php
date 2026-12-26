@@ -223,38 +223,31 @@ final class ApplicationsTable extends \WP_List_Table {
 	}
 
 	/**
-	 * The role select and the Approve and Decline buttons of a pending row. They belong to a
-	 * separate form (see row_forms()) because the list's own form cannot be nested.
+	 * The role select, the decline note and the Approve and Decline buttons of a pending row. They
+	 * belong to a separate form (see row_forms()) because the list's own form cannot be nested.
 	 *
 	 * @param int $id Application id.
 	 */
 	private function decision_controls( int $id ): string {
 		$roles = Settings::trade_roles();
-		$form  = 'perfda-decide-' . $id;
-		if ( ! $roles ) {
-			return '<p class="description">' . esc_html__( 'Choose a trade role in Settings first.', 'performant-dealer-applications' ) . '</p>'
-				. '<p><button type="submit" class="button" form="' . esc_attr( $form ) . '" name="action" value="' . esc_attr( Approval::APPROVE_ACTION ) . '" disabled>'
-				. esc_html__( 'Approve', 'performant-dealer-applications' ) . '</button> ' . $this->decline_button( $form ) . '</p>';
+		$form  = esc_attr( 'perfda-decide-' . $id );
+		$names = wp_roles()->get_names();
+		$html  = '<p class="description">' . esc_html__( 'Choose a trade role in Settings first.', 'performant-dealer-applications' ) . '</p>';
+		if ( $roles ) {
+			$options = '';
+			foreach ( $roles as $role ) {
+				$options .= '<option value="' . esc_attr( $role ) . '">' . esc_html( translate_user_role( (string) ( $names[ $role ] ?? $role ) ) ) . '</option>';
+			}
+			$html = '<p><label class="screen-reader-text" for="perfda-role-' . $id . '">' . esc_html__( 'Trade role', 'performant-dealer-applications' ) . '</label>'
+				. '<select id="perfda-role-' . $id . '" name="perfda_role" form="' . $form . '">' . $options . '</select></p>';
 		}
-		$names   = wp_roles()->get_names();
-		$options = '';
-		foreach ( $roles as $role ) {
-			$options .= '<option value="' . esc_attr( $role ) . '">' . esc_html( translate_user_role( (string) ( $names[ $role ] ?? $role ) ) ) . '</option>';
-		}
-		return '<p><label class="screen-reader-text" for="perfda-role-' . esc_attr( (string) $id ) . '">' . esc_html__( 'Trade role', 'performant-dealer-applications' ) . '</label>'
-			. '<select id="perfda-role-' . esc_attr( (string) $id ) . '" name="perfda_role" form="' . esc_attr( $form ) . '">' . $options . '</select></p>'
-			. '<p><button type="submit" class="button button-primary" form="' . esc_attr( $form ) . '" name="action" value="' . esc_attr( Approval::APPROVE_ACTION ) . '">'
-			. esc_html__( 'Approve', 'performant-dealer-applications' ) . '</button> ' . $this->decline_button( $form ) . '</p>';
-	}
-
-	/**
-	 * The Decline button.
-	 *
-	 * @param string $form The id of the row's form.
-	 */
-	private function decline_button( string $form ): string {
-		return '<button type="submit" class="button" form="' . esc_attr( $form ) . '" name="action" value="' . esc_attr( Approval::DECLINE_ACTION ) . '">'
-			. esc_html__( 'Decline', 'performant-dealer-applications' ) . '</button>';
+		return $html
+			. '<p><label for="perfda-note-' . $id . '">' . esc_html__( 'Message to the applicant (optional)', 'performant-dealer-applications' ) . '</label><br />'
+			. '<textarea id="perfda-note-' . $id . '" name="perfda_note" form="' . $form . '" rows="2" maxlength="' . Approval::NOTE_MAX . '"></textarea></p>'
+			. '<p><button type="submit" class="button button-primary" form="' . $form . '" name="action" value="' . esc_attr( Approval::APPROVE_ACTION ) . '"' . ( $roles ? '' : ' disabled' ) . '>'
+			. esc_html__( 'Approve', 'performant-dealer-applications' ) . '</button> '
+			. '<button type="submit" class="button" form="' . $form . '" name="action" value="' . esc_attr( Approval::DECLINE_ACTION ) . '">'
+			. esc_html__( 'Decline', 'performant-dealer-applications' ) . '</button></p>';
 	}
 
 	/**
