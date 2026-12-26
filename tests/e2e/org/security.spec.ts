@@ -10,7 +10,14 @@ import { setPluginStatus } from '../utils/main-flow';
 // own nonce for an action (`nonce_for`).
 const REST: string[] = [];
 const AJAX: string[] = [];
-const ADMIN_POST: string[] = [];
+const ADMIN_POST: string[] = [
+	'admin_post_nopriv_perfda_apply',
+	'admin_post_perfda_apply',
+	'admin_post_perfda_approve',
+	'admin_post_perfda_decline',
+	'admin_post_perfda_delete',
+	'admin_post_perfda_resend',
+];
 
 type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string };
 

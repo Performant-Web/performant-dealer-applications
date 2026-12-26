@@ -30,9 +30,17 @@ final class Mailer {
 	 */
 	public static function on_created( $id ): void {
 		$application = Applications::just_inserted( (int) $id );
-		if ( null === $application ) {
-			return;
+		if ( null !== $application ) {
+			self::send_owner_email( $application );
 		}
+	}
+
+	/**
+	 * Build and send the owner email for an application.
+	 *
+	 * @param array<string,mixed> $application The row.
+	 */
+	private static function send_owner_email( array $application ): bool {
 		$name    = self::line( $application['name'] );
 		$company = self::line( $application['company'] );
 		$subject = '' === $company
@@ -56,7 +64,7 @@ final class Mailer {
 			/* translators: %s: link to the applications screen. */
 			sprintf( __( 'Review it: %s', 'performant-dealer-applications' ), admin_url( 'admin.php?page=perfda-applications&status=pending' ) ),
 		);
-		self::send( (int) $id, Settings::owner_email(), $subject, implode( "\n", $lines ) );
+		return self::send( (int) $application['id'], 'owner', Settings::owner_email(), $subject, implode( "\n", $lines ) );
 	}
 
 	/**
@@ -67,9 +75,18 @@ final class Mailer {
 	 */
 	public static function on_approved( $user_id, $id = 0 ): void {
 		$application = Applications::get( (int) $id );
-		if ( null === $application ) {
-			return;
+		if ( null !== $application ) {
+			self::send_approved_email( $application, Approval::created_user( (int) $user_id ) );
 		}
+	}
+
+	/**
+	 * Build and send the approval email.
+	 *
+	 * @param array<string,mixed> $application  The row.
+	 * @param bool                $set_password Whether to say a set-password email follows.
+	 */
+	private static function send_approved_email( array $application, bool $set_password ): bool {
 		$site    = self::site_name();
 		$account = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url();
 		/* translators: %s: site name. */
@@ -80,10 +97,10 @@ final class Mailer {
 			$site,
 			$account
 		);
-		if ( Approval::created_user( (int) $user_id ) ) {
+		if ( $set_password ) {
 			$body .= ' ' . __( 'We have sent you a separate email to set your password.', 'performant-dealer-applications' );
 		}
-		self::send( (int) $id, (string) $application['email'], $subject, $body );
+		return self::send( (int) $application['id'], 'approved', (string) $application['email'], $subject, $body );
 	}
 
 	/**
@@ -94,9 +111,18 @@ final class Mailer {
 	 */
 	public static function on_declined( $id, $note = '' ): void {
 		$application = Applications::get( (int) $id );
-		if ( null === $application ) {
-			return;
+		if ( null !== $application ) {
+			self::send_declined_email( $application, (string) $note );
 		}
+	}
+
+	/**
+	 * Build and send the decline email.
+	 *
+	 * @param array<string,mixed> $application The row.
+	 * @param string              $note        The owner's message, or ''.
+	 */
+	private static function send_declined_email( array $application, string $note ): bool {
 		$site = self::site_name();
 		/* translators: %s: site name. */
 		$subject = sprintf( __( 'Your dealer application at %s', 'performant-dealer-applications' ), $site );
@@ -111,22 +137,84 @@ final class Mailer {
 		}
 		/* translators: %s: site name. */
 		$body .= "\n\n" . sprintf( __( "Kind regards,\n%s", 'performant-dealer-applications' ), $site );
-		self::send( (int) $id, (string) $application['email'], $subject, $body );
+		return self::send( (int) $application['id'], 'declined', (string) $application['email'], $subject, $body );
+	}
+
+	/**
+	 * Send the email for the application's current status again: the owner email for pending, the
+	 * approval email (without the set-password line) for approved, the decline email without a note
+	 * for declined. Records and logs the result.
+	 *
+	 * @param int $id Application id.
+	 * @return bool|null Whether it was sent; null when there is no such application.
+	 */
+	public static function resend( int $id ): ?bool {
+		$application = Applications::get( $id );
+		if ( null === $application ) {
+			return null;
+		}
+		return match ( $application['status'] ) {
+			'approved' => self::send_approved_email( $application, false ),
+			'declined' => self::send_declined_email( $application, '' ),
+			default    => self::send_owner_email( $application ),
+		};
+	}
+
+	/**
+	 * The Send again row action, from admin-post.php.
+	 */
+	public static function handle_resend(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- verified just below.
+		$id    = isset( $_POST['perfda_id'] ) ? absint( wp_unslash( $_POST['perfda_id'] ) ) : 0;
+		$nonce = isset( $_POST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_wpnonce'] ) ) : '';
+		// phpcs:enable
+		if ( ! wp_verify_nonce( $nonce, self::resend_nonce_action( $id ) ) || ! current_user_can( Settings::capability() ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-dealer-applications' ), '', array( 'response' => 403 ) );
+		}
+		$sent = self::resend( $id );
+		if ( null === $sent ) {
+			Approval::flash( 'error', __( 'Application not found.', 'performant-dealer-applications' ) );
+		} elseif ( $sent ) {
+			Approval::flash( 'success', __( 'Email sent.', 'performant-dealer-applications' ) );
+		} else {
+			Approval::flash( 'error', __( 'Email not sent. Check that your site can send email, for example with an SMTP plugin.', 'performant-dealer-applications' ) );
+		}
+		wp_safe_redirect( add_query_arg( 'page', 'perfda-applications', admin_url( 'admin.php' ) ), 303 );
+		exit;
+	}
+
+	/**
+	 * Nonce action for Send again on one application.
+	 *
+	 * @param int $id Application id.
+	 */
+	public static function resend_nonce_action( int $id ): string {
+		return 'perfda_resend_' . $id;
 	}
 
 	/**
 	 * Send one email and record the result on the application. A failure never changes the decision.
 	 *
 	 * @param int    $id      Application id.
+	 * @param string $kind    owner, approved or declined.
 	 * @param string $to      Recipient.
 	 * @param string $subject Subject, already one line.
 	 * @param string $body    Plain text.
+	 * @return bool Whether wp_mail() sent it.
 	 */
-	private static function send( int $id, string $to, string $subject, string $body ): void {
+	private static function send( int $id, string $kind, string $to, string $subject, string $body ): bool {
 		$to   = self::line( $to );
 		$sent = '' !== $to && is_email( $to )
 			&& wp_mail( $to, self::line( $subject ), $body, array( 'Content-Type: text/plain; charset=UTF-8' ) );
 		Applications::set_mail_status( $id, $sent ? 'sent' : 'failed' );
+		EventLog::add(
+			$sent ? 'mail_sent' : 'mail_failed',
+			array(
+				'id'   => $id,
+				'kind' => $kind,
+			)
+		);
+		return $sent;
 	}
 
 	/**

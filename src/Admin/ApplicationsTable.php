@@ -9,6 +9,7 @@ namespace Performant\DealerApplications\Admin;
 
 use Performant\DealerApplications\Applications;
 use Performant\DealerApplications\Approval;
+use Performant\DealerApplications\Mailer;
 use Performant\DealerApplications\Settings;
 
 defined( 'ABSPATH' ) || exit;
@@ -219,7 +220,26 @@ final class ApplicationsTable extends \WP_List_Table {
 	 */
 	protected function column_status( $item ): string {
 		$label = esc_html( ucfirst( (string) $item['status'] ) );
+		if ( 'failed' === ( $item['mail_status'] ?? '' ) ) {
+			$label .= $this->email_failed( (int) $item['id'] );
+		}
 		return 'pending' === $item['status'] ? $label . $this->decision_controls( (int) $item['id'] ) : $label;
+	}
+
+	/**
+	 * "Email not sent" with the Send again action, which submits the row's own form (see row_forms()).
+	 *
+	 * @param int $id Application id.
+	 */
+	private function email_failed( int $id ): string {
+		return '<br /><span class="perfda-mail-failed">' . esc_html__( 'Email not sent', 'performant-dealer-applications' ) . '</span>'
+			. $this->row_actions(
+				array(
+					'resend' => '<button type="submit" class="button-link" form="' . esc_attr( 'perfda-resend-' . $id ) . '">'
+						. esc_html__( 'Send again', 'performant-dealer-applications' ) . '</button>',
+				),
+				true
+			);
 	}
 
 	/**
@@ -255,10 +275,16 @@ final class ApplicationsTable extends \WP_List_Table {
 	 */
 	public function row_forms(): void {
 		foreach ( $this->items as $item ) {
+			$id = (int) $item['id'];
+			if ( 'failed' === ( $item['mail_status'] ?? '' ) ) {
+				echo '<form id="' . esc_attr( 'perfda-resend-' . $id ) . '" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'
+					. '<input type="hidden" name="action" value="perfda_resend" />'
+					. '<input type="hidden" name="perfda_id" value="' . esc_attr( (string) $id ) . '" />'
+					. '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( Mailer::resend_nonce_action( $id ) ) ) . '" /></form>';
+			}
 			if ( 'pending' !== $item['status'] ) {
 				continue;
 			}
-			$id = (int) $item['id'];
 			echo '<form id="' . esc_attr( 'perfda-decide-' . $id ) . '" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'
 				. '<input type="hidden" name="perfda_id" value="' . esc_attr( (string) $id ) . '" />'
 				. '<input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( Approval::nonce_action( $id ) ) ) . '" /></form>';

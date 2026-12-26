@@ -43,6 +43,7 @@ final class Lifecycle {
 		'perfda_retention_days',
 		'perfda_trade_roles',
 		'perfda_keep_data',
+		'perfda_log',
 	);
 
 	/**

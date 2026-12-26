@@ -36,6 +36,7 @@ final class Plugin {
 			Approval::register();
 			Admin\ApplicationsScreen::register();
 			Admin\SettingsScreen::register();
+			add_action( 'admin_post_perfda_resend', array( Mailer::class, 'handle_resend' ) );
 		}
 
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
