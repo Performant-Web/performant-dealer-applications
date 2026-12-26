@@ -7,7 +7,7 @@
 
 namespace Performant\DealerApplications\Tests;
 
-use Performant\DealerApplications\Admin\SettingsScreen;
+use Performant\DealerApplications\Admin\ApplicationsScreen;
 use Performant\DealerApplications\Applications;
 use Performant\DealerApplications\Diagnostics;
 use Performant\DealerApplications\EventLog;
@@ -90,16 +90,35 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		$tests = apply_filters( 'site_status_tests', array( 'direct' => array() ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		$this->assertArrayHasKey( 'performant-dealer-applications', $info );
+		$fields = $info['performant-dealer-applications']['fields'];
+		$this->assertNotEmpty( $fields );
+		foreach ( $fields as $field ) {
+			$this->assertFalse( $field['private'], $field['label'] . ' is shown to Site Health readers' );
+		}
 		$this->assertArrayHasKey( 'perfda_roles', $tests['direct'] );
 		$this->assertArrayHasKey( 'perfda_full', $tests['direct'] );
 	}
 
 	public function test_the_script_loads_on_the_settings_tab_only(): void {
-		wp_dequeue_script( Diagnostics::SCRIPT );
+		// A fresh queue per case, so an enqueue from another test cannot make this one pass.
+		$GLOBALS['wp_scripts'] = new \WP_Scripts(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- as above.
+		$_GET                  = array();
+		$admin                 = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		get_userdata( $admin )->add_cap( 'manage_woocommerce' ); // WooCommerce's role caps are absent without it, as in ApplicationsScreenTest.
+		wp_set_current_user( $admin );
+		set_current_screen( 'woocommerce_page_perfda-applications' );
 		$this->assertFalse( wp_script_is( Diagnostics::SCRIPT, 'enqueued' ) );
+
 		ob_start();
-		SettingsScreen::render();
+		ApplicationsScreen::render();
+		ob_end_clean();
+		$this->assertFalse( wp_script_is( Diagnostics::SCRIPT, 'enqueued' ), 'the Applications tab loaded the script' );
+
+		$_GET['tab'] = 'settings';
+		ob_start();
+		ApplicationsScreen::render();
 		$html = ob_get_clean();
+		unset( $_GET['tab'] );
 		$this->assertTrue( wp_script_is( Diagnostics::SCRIPT, 'enqueued' ) );
 		$this->assertStringContainsString( '<textarea id="perfda_diagnostics"', $html );
 	}
