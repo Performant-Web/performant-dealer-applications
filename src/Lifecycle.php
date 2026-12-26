@@ -49,7 +49,7 @@ final class Lifecycle {
 	/**
 	 * Transient name prefixes: rate limits and form results. Always removed on uninstall.
 	 */
-	public const TRANSIENT_PREFIXES = array( 'perfda_rl_', 'perfda_r_' );
+	public const TRANSIENT_PREFIXES = array( 'perfda_rl_', 'perfda_r_', 'perfda_retention_lock' );
 
 	/**
 	 * Cron hooks: unscheduled on deactivation and uninstall.
@@ -90,9 +90,11 @@ final class Lifecycle {
 
 	/**
 	 * Run the migration steps above the stored version, on admin_init. Repairs a site that missed
-	 * activation, and recreates the table when the version option is gone.
+	 * activation, and recreates the table when the version option is gone. Puts back a missing
+	 * retention event.
 	 */
 	public static function maybe_upgrade(): void {
+		self::schedule();
 		$stored = (int) get_option( self::VERSION_OPTION, 0 );
 		if ( $stored >= self::DB_VERSION ) {
 			return;
@@ -148,6 +150,16 @@ final class Lifecycle {
 	 */
 	private static function install(): void {
 		self::migrate_from( 0 );
+		self::schedule();
+	}
+
+	/**
+	 * Schedule the daily retention run, first an hour from now, unless one is already scheduled.
+	 */
+	private static function schedule(): void {
+		if ( ! wp_next_scheduled( Retention::HOOK ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', Retention::HOOK );
+		}
 	}
 
 	/**

@@ -108,6 +108,36 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( $before, $this->option_values() );
 	}
 
+	public function test_activation_schedules_retention_daily_an_hour_ahead_and_deactivation_removes_it() {
+		wp_unschedule_hook( 'perfda_retention' );
+
+		Lifecycle::activate();
+
+		$event = wp_get_scheduled_event( 'perfda_retention' );
+		$this->assertNotFalse( $event );
+		$this->assertSame( 'daily', $event->schedule );
+		$this->assertEqualsWithDelta( time() + HOUR_IN_SECONDS, $event->timestamp, 5 );
+
+		Lifecycle::activate();
+		$this->assertCount( 1, $this->retention_events() );
+
+		Lifecycle::deactivate();
+		$this->assertFalse( wp_next_scheduled( 'perfda_retention' ) );
+	}
+
+	public function test_maybe_upgrade_puts_back_a_missing_retention_event() {
+		Lifecycle::activate();
+		wp_unschedule_hook( 'perfda_retention' );
+
+		Lifecycle::maybe_upgrade();
+
+		$event = wp_get_scheduled_event( 'perfda_retention' );
+		$this->assertNotFalse( $event );
+		$this->assertSame( 'daily', $event->schedule );
+		Lifecycle::maybe_upgrade();
+		$this->assertCount( 1, $this->retention_events() );
+	}
+
 	public function test_uninstall_without_keep_data_removes_everything_of_ours_only() {
 		Lifecycle::activate();
 		$this->seed_stored_data();
@@ -175,6 +205,16 @@ class LifecycleTest extends WP_UnitTestCase {
 		foreach ( Lifecycle::OPTIONS as $option ) {
 			delete_option( $option );
 		}
+	}
+
+	private function retention_events(): array {
+		$found = array();
+		foreach ( _get_cron_array() as $timestamp => $hooks ) {
+			foreach ( $hooks['perfda_retention'] ?? array() as $event ) {
+				$found[] = array( $timestamp, $event );
+			}
+		}
+		return $found;
 	}
 
 	private function on_site( int $site_id, callable $callback ) {
