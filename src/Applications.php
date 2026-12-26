@@ -205,6 +205,29 @@ final class Applications {
 	}
 
 	/**
+	 * Delete up to $limit declined applications decided before a time, oldest first (F6). Pending
+	 * and approved rows, and declined rows without a decision date, are never touched.
+	 *
+	 * @param string $cutoff_utc UTC time, Y-m-d H:i:s.
+	 * @param int    $limit      Most rows to delete.
+	 * @return int Rows deleted.
+	 */
+	public static function delete_declined_before( string $cutoff_utc, int $limit ): int {
+		global $wpdb;
+		$deleted = self::quietly(
+			fn() => $wpdb->query(
+				$wpdb->prepare(
+					"DELETE FROM %i WHERE status = 'declined' AND decided_at < %s ORDER BY decided_at ASC, id ASC LIMIT %d",
+					Lifecycle::table_name(),
+					$cutoff_utc,
+					max( 1, $limit )
+				)
+			)
+		);
+		return is_int( $deleted ) ? $deleted : 0;
+	}
+
+	/**
 	 * Record whether the applicant's email was sent.
 	 *
 	 * @param int    $id     Application id.

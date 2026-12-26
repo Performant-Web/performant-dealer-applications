@@ -32,6 +32,7 @@ final class Plugin {
 		Form::register();
 		Submission::register();
 		Mailer::register();
+		add_action( Retention::HOOK, array( Retention::class, 'run' ) );
 		if ( is_admin() ) {
 			Approval::register();
 			Admin\ApplicationsScreen::register();
