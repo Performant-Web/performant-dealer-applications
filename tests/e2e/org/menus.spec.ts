@@ -8,7 +8,7 @@ const PLUGIN = 'performant-dealer-applications/performant-dealer-applications';
 
 type Entry = { key: string; label: string };
 
-const OURS: Entry[] = [];
+const OURS: Entry[] = [ { key: 'admin.php?page=wc-admin → admin.php?page=perfda-applications', label: 'Dealer Applications' } ];
 
 async function menuSnapshot( page: Page ): Promise< Entry[] > {
 	await page.goto( '/wp-admin/index.php' );

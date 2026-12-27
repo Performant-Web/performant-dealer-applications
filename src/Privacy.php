@@ -117,9 +117,21 @@ final class Privacy {
 	 * Suggest the policy text in the Privacy Policy guide.
 	 */
 	public static function add_policy_text(): void {
-		if ( function_exists( 'wp_add_privacy_policy_content' ) ) {
+		if ( function_exists( 'wp_add_privacy_policy_content' ) && self::policy_text_is_read() ) {
 			wp_add_privacy_policy_content( 'Performant Dealer Applications', self::policy_text() );
 		}
+	}
+
+	/**
+	 * Whether this admin request can read the suggested text. The retention days are an option that is
+	 * not autoloaded, so building the text costs a query on every admin screen (SPEC §10, the org suite's
+	 * admin screens). Only the two privacy screens and core's "policy text changed" check read it, and
+	 * that check needs a policy page.
+	 */
+	private static function policy_text_is_read(): bool {
+		global $pagenow;
+		return in_array( $pagenow, array( 'privacy-policy-guide.php', 'options-privacy.php' ), true )
+			|| (int) get_option( 'wp_page_for_privacy_policy' ) > 0;
 	}
 
 	/**
