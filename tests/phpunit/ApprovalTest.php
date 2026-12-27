@@ -231,6 +231,48 @@ class ApprovalTest extends WP_UnitTestCase {
 		$this->assertCount( 0, $this->mails );
 	}
 
+	/**
+	 * SPEC §12 edge case and F5: the login WooCommerce generates is already held by another user.
+	 *
+	 * WooCommerce adds a random suffix on a clash, so approval still creates a new customer with a
+	 * different login; the existing user is untouched.
+	 */
+	public function test_taken_generated_login_creates_a_new_user_with_a_different_login() {
+		$taken  = wc_create_new_customer_username(
+			'ann.lee@example.com',
+			array(
+				'first_name' => 'Ann',
+				'last_name'  => 'Marie Lee',
+			)
+		);
+		$holder = self::factory()->user->create(
+			array(
+				'role'       => 'subscriber',
+				'user_login' => $taken,
+				'user_email' => 'someone.else@example.com',
+			)
+		);
+
+		$id     = $this->application();
+		$result = Approval::approve( $id, self::TRADE );
+
+		$this->assertTrue( $result['ok'] );
+		$new_id = Applications::get( $id )['user_id'];
+		$this->assertNotSame( $holder, $new_id );
+		$user = get_userdata( $new_id );
+		$this->assertSame( 'ann.lee@example.com', $user->user_email );
+		$this->assertNotSame( $taken, $user->user_login );
+		$this->assertStringStartsWith( $taken . '-', $user->user_login );
+		$this->assertSame( array( 'customer', self::TRADE ), array_values( $user->roles ) );
+		$this->assertSame( 'approved', Applications::get( $id )['status'] );
+		$this->assertCount( 1, $this->mails );
+
+		$existing = get_userdata( $holder );
+		$this->assertSame( $taken, $existing->user_login );
+		$this->assertSame( 'someone.else@example.com', $existing->user_email );
+		$this->assertSame( array( 'subscriber' ), array_values( $existing->roles ) );
+	}
+
 	public function test_is_approvable_filter_refuses() {
 		$id = $this->application();
 		add_filter( 'perfda_application_is_approvable', '__return_false' );
