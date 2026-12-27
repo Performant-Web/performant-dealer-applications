@@ -235,4 +235,42 @@ class PrivacyTest extends WP_UnitTestCase {
 		Privacy::register();
 		$this->assertSame( 10, has_action( 'admin_init', array( Privacy::class, 'add_policy_text' ) ) );
 	}
+
+	/**
+	 * Run add_policy_text() as on admin_init, from a screen that is not a privacy one, with the retention option uncached.
+	 *
+	 * @param string $pagenow The admin file the request is for.
+	 * @return int Queries it ran.
+	 */
+	private function queries_of_policy_text_on( string $pagenow ): int {
+		global $wpdb, $wp_actions;
+		$GLOBALS['pagenow'] = $pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the screen under test.
+		set_current_screen( 'dashboard' );
+		$wp_actions['admin_init'] = 1; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- wp_add_privacy_policy_content() refuses to run before admin_init.
+		$policy_class             = new \ReflectionClass( 'WP_Privacy_Policy_Content' );
+		$policy_class->getProperty( 'policy_content' )->setValue( null, array() );
+		wp_cache_delete( Settings::RETENTION_DAYS, 'options' );
+		$before = $wpdb->num_queries;
+		Privacy::add_policy_text();
+		return $wpdb->num_queries - $before;
+	}
+
+	public function test_policy_text_costs_no_query_on_other_admin_screens_while_the_site_has_no_policy_page(): void {
+		require_once ABSPATH . 'wp-admin/includes/class-wp-privacy-policy-content.php';
+		update_option( 'wp_page_for_privacy_policy', 0 );
+		$this->assertSame( 0, $this->queries_of_policy_text_on( 'edit.php' ) );
+		$this->assertSame( array(), \WP_Privacy_Policy_Content::get_suggested_policy_text() );
+	}
+
+	public function test_policy_text_is_suggested_on_the_privacy_screens_and_when_the_site_has_a_policy_page(): void {
+		require_once ABSPATH . 'wp-admin/includes/class-wp-privacy-policy-content.php';
+		update_option( 'wp_page_for_privacy_policy', 0 );
+		foreach ( array( 'privacy-policy-guide.php', 'options-privacy.php' ) as $screen ) {
+			$this->queries_of_policy_text_on( $screen );
+			$this->assertNotEmpty( \WP_Privacy_Policy_Content::get_suggested_policy_text(), $screen );
+		}
+		update_option( 'wp_page_for_privacy_policy', self::factory()->post->create( array( 'post_type' => 'page' ) ) );
+		$this->queries_of_policy_text_on( 'edit.php' );
+		$this->assertNotEmpty( \WP_Privacy_Policy_Content::get_suggested_policy_text() );
+	}
 }
