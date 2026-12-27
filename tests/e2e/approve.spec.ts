@@ -29,3 +29,38 @@ test( 'approves with a trade role, and disables Approve when none is ticked', as
 	await expect( page.locator( 'tbody tr', { hasText: email } ) ).toBeVisible();
 	wpCli( `option update perfda_trade_roles '[]' --format=json` );
 } );
+
+// F3: decline one application with a note, then bulk-decline two more. Approve is not a bulk action.
+test( 'declines with a note, and bulk-declines two applications', async ( { admin, page, requestUtils } ) => {
+	await setPluginStatus( requestUtils, 'active' );
+	const stamp = Date.now();
+	const single = `decline-${ stamp }-a@example.com`;
+	const first = `decline-${ stamp }-b@example.com`;
+	const second = `decline-${ stamp }-c@example.com`;
+	seedApplication( single );
+	seedApplication( first );
+	seedApplication( second );
+
+	wpCli( `option update perfda_trade_roles '["customer"]' --format=json` );
+	await admin.visitAdminPage( 'admin.php', 'page=perfda-applications&status=pending' );
+	const row = page.locator( 'tbody tr', { hasText: single } );
+	await row.getByLabel( 'Message to the applicant (optional, sent with Decline)' ).fill( 'Sorry, we have filled this role.' );
+	await row.getByRole( 'button', { name: 'Decline' } ).click();
+	await expect( page.getByText( 'Application declined.' ) ).toBeVisible();
+
+	await page.getByRole( 'link', { name: /^Declined/ } ).click();
+	await expect( page.locator( 'tbody tr', { hasText: single } ) ).toBeVisible();
+
+	await admin.visitAdminPage( 'admin.php', 'page=perfda-applications&status=pending' );
+	await expect( page.locator( '#bulk-action-selector-top option', { hasText: 'Approve' } ) ).toHaveCount( 0 );
+	await page.locator( 'tbody tr', { hasText: first } ).getByRole( 'checkbox' ).check();
+	await page.locator( 'tbody tr', { hasText: second } ).getByRole( 'checkbox' ).check();
+	await page.locator( '#bulk-action-selector-top' ).selectOption( 'decline' );
+	await page.locator( '#doaction' ).click();
+	await expect( page.getByText( '2 applications declined.' ) ).toBeVisible();
+
+	await page.getByRole( 'link', { name: /^Declined/ } ).click();
+	await expect( page.locator( 'tbody tr', { hasText: first } ) ).toBeVisible();
+	await expect( page.locator( 'tbody tr', { hasText: second } ) ).toBeVisible();
+	wpCli( `option update perfda_trade_roles '[]' --format=json` );
+} );
