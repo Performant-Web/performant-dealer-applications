@@ -98,7 +98,8 @@ Chosen from the competitors' names and the research's seed phrases (volumes not 
 | Setting: which roles the owner offers on approval (the trade roles) | yes |
 | Retention setting for declined applications | yes |
 | Personal-data exporter, eraser and privacy-policy text | yes |
-| Documented filter and optional tickbox for "approved to pay on account" | yes |
+| Documented action `perfda_after_approval` for "approved to pay on account" | yes |
+| Tickbox "Also approve for pay on account" | later, once Performant Purchase Orders ships and documents the function to call (F5) |
 | Filter to decide whether an application may be approved | yes |
 
 **Not doing (v1), and why:** custom fields, file uploads, several forms, approval from an email link, notes, auto-approve, reCAPTCHA or any captcha service, tax-exempt flags, prices by role, groups, a login or registration page replacement. Each adds weight the small first version does not need, or belongs to another plugin. The plugin does not change how WooCommerce registers customers.
@@ -137,7 +138,7 @@ Words used below: an *application* is one stored row, with status `pending`, `ap
    - [ ] Given an email that belongs to a user, when approved, then the chosen trade role is added and the user's other roles are kept.
    - [ ] Given the chosen role is `administrator`, or any role with `manage_options`, `edit_users`, `promote_users` or `install_plugins`, or any role not ticked in settings, then it is refused at save and at approval, with a message.
    - [ ] Given the settings screen, then it lists only roles that pass that test, and none is ticked by default; until one is ticked, Approve is disabled with "Choose a trade role in Settings first."
-   - [ ] Given the owner has ticked "Also approve for pay on account" and the Purchase Orders plugin is active, when approved, then the filter `perfda_after_approval( int $user_id, int $application_id )` runs, and the tickbox calls Purchase Orders' own documented function. Given it is not active, then the tickbox is not shown. Nothing in this plugin edits Purchase Orders' data directly.
+   - [ ] Given a site developer hooks `perfda_after_approval( int $user_id, int $application_id )`, when an application is approved, then the action runs once with the new or updated user's id and the application id. Nothing in this plugin shows a pay-on-account tickbox or edits Purchase Orders' data directly. The tickbox is later (§7), once Performant Purchase Orders documents the function to call.
    - [ ] Given the user creation fails (for example a username clash or a hook returns an error), then the application stays `pending`, the error is shown, and no email is sent.
 6. **F6 Retention:** declined applications are deleted after a setting of days.
    - [ ] Given a retention of N days (default 90, range 7 to 3650; an owner can type 0 to keep until deleted by hand), when a declined application's decision date is older than N days, then a daily batch deletes it, 100 rows per batch, and logs the count.
@@ -217,7 +218,7 @@ Time budgets (submission under 300 ms) are recorded and judged nightly or at rel
 | F4 | PHPUnit: newline in name and email | no header injection |
 | F5 | PHPUnit `ApprovalTest`: new email; existing user with two roles | new user has customer and trade role; existing user keeps all roles |
 | F5, §6 2 | PHPUnit `RolesTest`: administrator, a custom role with `edit_users`, an unticked role | refused at save and at approval |
-| F5 | e2e with Purchase Orders active and inactive | tickbox shown or not; no direct write |
+| F5 | PHPUnit `ApprovalTest`: approval fires `perfda_after_approval` once with the user and application ids; a repeat approval fires nothing | one call per approval; no Purchase Orders data written |
 | §6 3, 8 | PHPUnit: before and after a submission and approval, checkout settings, prices and tax options are identical; no user exists after F1 | unchanged |
 | §6 4 | PHPUnit: two applicants; responses and emails | no data of the other appears |
 | F6 | PHPUnit with a frozen clock and 5,000 rows | only declined rows older than N days go, 100 per batch; pending kept |
