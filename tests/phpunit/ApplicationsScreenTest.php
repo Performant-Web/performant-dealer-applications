@@ -132,7 +132,7 @@ class ApplicationsScreenTest extends WP_UnitTestCase {
 	public function test_cap_notice_only_on_this_screen(): void {
 		$this->seed( 10000, 'declined' );
 		$this->as_role( 'administrator' );
-		$this->assertStringContainsString( 'You have 10,000 applications, so the form is closed.', $this->render() );
+		$this->assertStringContainsString( sprintf( 'You have %s applications, so the form is closed.', number_format_i18n( Applications::CAP ) ), $this->render() );
 		ApplicationsScreen::register(); // The hooks the plugin adds in the admin; the test case restores them.
 		foreach ( array( 'admin_notices', 'all_admin_notices' ) as $hook ) {
 			foreach ( $GLOBALS['wp_filter'][ $hook ]->callbacks ?? array() as $callbacks ) {
