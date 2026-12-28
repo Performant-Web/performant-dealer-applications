@@ -152,4 +152,24 @@ class FormTest extends WP_UnitTestCase {
 		$this->assertFalse( wp_style_is( Form::STYLE, 'enqueued' ) );
 		$this->assertFalse( wp_script_is( 'perfda-form', 'enqueued' ) );
 	}
+
+	public function test_every_re_shown_value_is_escaped(): void {
+		$key = str_repeat( 'ef', 16 );
+		set_transient(
+			'perfda_r_' . $key,
+			array(
+				'errors' => array(),
+				'values' => Hostile::fields(),
+			),
+			600
+		);
+		$_GET['perfda_r'] = $key;
+		$html             = do_shortcode( '[perfda_form]' );
+		$this->assertStringNotContainsString( '<script', $html );
+		$this->assertStringNotContainsString( '<img', $html );
+		$this->assertStringNotContainsString( 'value="<', $html );
+		$this->assertStringContainsString( 'value="&lt;script&gt;alert(1)&lt;/script&gt;&quot;&gt;&lt;img src=x onerror=1&gt;"', $html );
+		$this->assertStringContainsString( '>&lt;script&gt;alert(1)&lt;/script&gt;&quot;&gt;&lt;img src=x onerror=1&gt;</textarea>', $html );
+		$this->assertStringContainsString( 'value="o&#039;neil+x@example.com"', $html );
+	}
 }

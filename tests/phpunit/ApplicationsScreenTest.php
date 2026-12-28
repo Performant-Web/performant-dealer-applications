@@ -325,4 +325,16 @@ class ApplicationsScreenTest extends WP_UnitTestCase {
 		$this->assertLessThanOrEqual( 5, $ours );
 		$this->assertGreaterThan( 0, $ours );
 	}
+
+	public function test_every_field_of_a_hostile_application_is_escaped_in_the_list(): void {
+		Applications::insert( Hostile::fields() );
+		$this->as_role( 'shop_manager' );
+		$html = $this->render();
+		$this->assertStringNotContainsString( '<script', $html );
+		$this->assertStringNotContainsString( '<img', $html );
+		$this->assertStringNotContainsString( '"><img', $html );
+		$this->assertGreaterThanOrEqual( 4, substr_count( $html, '&lt;script&gt;alert(1)&lt;/script&gt;' ) );
+		$this->assertStringContainsString( 'o&#039;neil+x@example.com', $html );
+		$this->assertStringNotContainsString( "o'neil", $html );
+	}
 }

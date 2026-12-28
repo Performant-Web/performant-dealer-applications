@@ -273,4 +273,17 @@ class PrivacyTest extends WP_UnitTestCase {
 		$this->queries_of_policy_text_on( 'edit.php' );
 		$this->assertNotEmpty( \WP_Privacy_Policy_Content::get_suggested_policy_text() );
 	}
+
+	public function test_export_returns_hostile_values_as_stored_strings(): void {
+		Applications::insert( Hostile::fields() );
+
+		$result = Privacy::export( "o'neil+x@example.com" );
+
+		$this->assertCount( 1, $result['data'] );
+		$data = $this->data_of( $result['data'][0] );
+		foreach ( array( 'Name', 'Company', 'Phone', 'Message' ) as $label ) {
+			$this->assertSame( Hostile::PAYLOAD, $data[ $label ] );
+		}
+		$this->assertSame( "o'neil+x@example.com", $data['Email'] );
+	}
 }
