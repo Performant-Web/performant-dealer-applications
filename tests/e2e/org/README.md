@@ -11,6 +11,7 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `security.spec.ts` | every entry point of ours refuses anonymous users, subscribers and missing or wrong nonces | present; no entry point yet, and a new one fails the spec until it is added |
 | `autoload.spec.ts` | autoloaded options grow by at most 2 KB from before a first activation to after the main flow | present |
 | `frontend-zero.spec.ts` | no added front-end queries; time recorded, not gated (row 109) | present |
+| `conflict.spec.ts` | apply → approve with the active plugins beside ours (QUALITY §6, SPEC §11): thanks, the row under Approved, one stored row, no console error, nothing of ours in `debug.log` | present; runs with whatever is active (WooCommerce only in `bin/check`); the nightly's conflict set is loaded as `stack` companions in `ci.yml` |
 | `textdomain.spec.ts` | no early text-domain loading notices in a non-English locale; our screen's heading translated | with the first screen |
 | `a11y.spec.ts` | axe-core on each of our screens: no serious or critical violations | with the first screen |
 | `admin-visual.spec.ts` | screenshots of our screens, left-to-right and right-to-left | with the first screen |
