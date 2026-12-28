@@ -8,7 +8,7 @@
 | Status | draft |
 | Category | store-operations |
 | Last updated | 2026-12-25 |
-| Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce 9.0 or later (factory `research/PRODUCTION_PROFILE.md` floors; the developer confirms the WooCommerce floor, §15 1) |
+| Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce 11.2 or later (the plugin header's floor; `research/PRODUCTION_PROFILE.md` gives the WordPress and PHP floors; the WooCommerce floor is settled in §15 1) |
 | Research | factory `research/performant-dealer-applications.md` (figures of 2026-12-25) |
 | Prefix | `perfda_` (options, hooks, meta, table, shortcode, block namespace); namespace `Performant\DealerApplications`. Searched `specs/` on 2026-12-25: unused by any other spec |
 
@@ -16,7 +16,7 @@
 
 A become-a-dealer form for WooCommerce. You approve or decline each application, and approval gives the customer a trade role.
 
-(124 characters.)
+(126 characters.)
 
 ## 2. The problem and who has it
 
@@ -118,8 +118,8 @@ Words used below: an *application* is one stored row, with status `pending`, `ap
 2. **F2 Spam checks:** every submission passes three server-side checks, with no outside service.
    - [ ] Given a hidden "website" field that is filled, when sent, then nothing is stored, no email is sent, and the visitor sees the same thanks message.
    - [ ] Given a signed time token issued when the form was rendered (a timestamp signed with a key kept in the options table, in a hidden field), when the submission arrives less than 3 seconds after it, or more than 24 hours after it, or the signature is wrong, then it is refused with "Please wait a moment and try again." and nothing is stored.
-   - [ ] Given the page is served from a cache, when it is a day old, then the form still works: the token is checked against the key, not a session.
-   - [ ] Given more than 5 submissions from one address in an hour, or more than 3 for one email in a day, when another arrives, then it is refused with "Too many attempts. Try again later." and nothing is stored. The address is counted as a hash held in a transient, not stored (§13).
+   - [ ] Given the page is served from a cache, when the token is 23 hours old, then the form still works: the token is checked against the key, not a session. At 25 hours old (past the one-day limit) it is refused as above.
+   - [ ] Given more than 5 submissions from one address in an hour, or more than 3 for one email in a day, when another arrives, then it is refused with "Please wait a moment and try again." (the same message as a bad token, so the visitor can't tell the checks apart) and nothing is stored. The address is counted as a hash held in a transient, not stored (§13).
    - [ ] Given the owner's filter `perfda_form_limits` changes the numbers, then the new numbers apply.
 3. **F3 Review and decide:** the owner opens Dealer Applications and approves or declines.
    - [ ] Given a user with `manage_woocommerce`, when they open the screen, then they see applications newest first, filterable by status, with name, company, email, phone, message and date; and a user without it gets the standard no-permission page.
@@ -165,6 +165,7 @@ Words used below: an *application* is one stored row, with status `pending`, `ap
 | Retention days | option `perfda_retention_days` | 90 | yes |
 | Time-token key | option `perfda_form_key` (random, autoload off) | made at activation | yes |
 | Rate-limit counters | transients `perfda_rl_*` (hash of address, never the address) | none | yes (expire in 1 hour or 1 day) |
+| Form answers and list notices | transients `perfda_r_*` (the form's errors and typed values, 10 minutes) and `perfda_notice_<user id>` (the list's one message, 5 minutes) | none | `perfda_r_*` yes; `perfda_notice_*` no: it expires within 5 minutes and uninstall does not delete it |
 | Keep data on uninstall | option `perfda_keep_data` | off | yes |
 | Event log | option `perfda_log` (autoload off; 200 lines, 30 days; ids and counts only) | none | yes |
 | Schema version | option `perfda_db_version` | set on activation | yes |
@@ -234,12 +235,12 @@ Edge cases to test: an email in capitals or with a plus tag; a Unicode name; a m
 - **Outside requests:** none. No captcha, no spam-check service, no telemetry. The three emails use the site's own mail.
 - **Personal data stored:** name, company, email, phone and message of an applicant, with dates and status, in the site's own database. The legal basis is the applicant's own request. Retention: declined applications go after the setting; pending ones stay until decided or deleted; approved ones stay until the eraser or the owner removes them. The IP address is not stored; the rate limit keeps a one-way hash in a transient that expires in at most a day. Exporter, eraser and privacy-policy text: F7.
 - **Security:** the public form is the only unauthenticated write. Its protection is F2, not a nonce (§6 6). Every input is sanitised on save and escaped on output; the stored message is plain text. Admin actions need `manage_woocommerce` and a nonce. Role grants pass `Roles` only. Error messages never say whether an email is already a customer (§6 9).
-- **Readme "External services":** states that the plugin connects to none.
+- **External services:** the plugin makes no outside request, so the readme has no "External services" section; its Privacy section says that nothing is sent to an outside service.
 
 ## 14. Install, upgrade, deactivate, uninstall
 
-- **Install:** creates the table, the key and the defaults; registers the retention event; adds no pages. **Deactivate:** removes the scheduled event; the form shows nothing; no data is lost. **Upgrade:** no earlier version; `perfda_db_version` is compared on load, migrations through CORE C12 and never reset settings.
-- **Uninstall:** removes the table, options, transients and events, unless "keep data" is ticked. Users and roles created by approval are not removed: they are the store's accounts.
+- **Install:** creates the table, the key and the defaults; registers the retention event; adds no pages. **Deactivate:** removes the scheduled events; the plugin is not loaded, so `[perfda_form]` prints as plain text and the block shows nothing on the front end; no data is lost. **Upgrade:** no earlier version; `perfda_db_version` is compared on load, migrations through CORE C12 and never reset settings.
+- **Uninstall:** always removes the scheduled events and the `perfda_rl_*` and `perfda_r_*` transients; removes the table and options unless "keep data" is ticked. Users and roles created by approval are not removed: they are the store's accounts. The `perfda_notice_*` transients are not removed; they expire within 5 minutes.
 
 ## 15. Open questions
 
