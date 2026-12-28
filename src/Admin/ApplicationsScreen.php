@@ -204,7 +204,11 @@ final class ApplicationsScreen {
 		}
 		if ( Applications::is_full() ) {
 			echo '<div class="notice notice-warning"><p>'
-				. esc_html__( 'You have 10,000 applications, so the form is closed. Delete declined applications to open it again.', 'performant-dealer-applications' )
+				. sprintf(
+					/* translators: %s: the most applications the table holds, formatted. */
+					esc_html__( 'You have %s applications, so the form is closed. Delete declined applications to open it again.', 'performant-dealer-applications' ),
+					esc_html( number_format_i18n( Applications::CAP ) )
+				)
 				. '</p></div>';
 		}
 
