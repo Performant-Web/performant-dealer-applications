@@ -394,4 +394,24 @@ class MailerTest extends WP_UnitTestCase {
 		$this->assertCount( 0, $this->mails );
 		$this->assertSame( 'failed', Applications::get( $id )['mail_status'] );
 	}
+
+	public function test_hostile_application_emails_hold_no_tags_and_no_header_newlines(): void {
+		$id = $this->application( Hostile::fields() );
+		do_action( 'perfda_application_created', $id );
+		Approval::decline( $id, 'Sorry ' . Hostile::PAYLOAD );
+		$approved = $this->application( array_merge( Hostile::fields(), array( 'email' => "o'neil+y@example.com" ) ) );
+		Approval::approve( $approved, self::TRADE );
+
+		$this->assertGreaterThanOrEqual( 3, count( $this->mails ) );
+		foreach ( $this->mails as $mail ) {
+			$this->assertStringNotContainsString( '<script', $mail['message'] );
+			$this->assertStringNotContainsString( '<img', $mail['message'] );
+			$this->assertStringNotContainsString( '<script', $mail['subject'] );
+			$this->assertDoesNotMatchRegularExpression( '/[\r\n]/', $mail['subject'] );
+			foreach ( (array) $mail['headers'] as $header ) {
+				$this->assertDoesNotMatchRegularExpression( '/[\r\n]/', $header );
+				$this->assertStringNotContainsString( '<script', $header );
+			}
+		}
+	}
 }

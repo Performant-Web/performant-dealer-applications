@@ -47,5 +47,7 @@ tests_add_filter(
 
 require $perfda_tests_dir . '/includes/bootstrap.php';
 
+require __DIR__ . '/Hostile.php';
+
 // get_plugin_data() for the header tests.
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
