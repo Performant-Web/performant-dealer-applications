@@ -7,7 +7,7 @@
 | Slug | `performant-dealer-applications` (free on WordPress.org: yes, checked 2026-12-25; recheck before submission) |
 | Status | draft |
 | Category | store-operations |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-29 |
 | Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce 11.2 or later (the plugin header's floor; `research/PRODUCTION_PROFILE.md` gives the WordPress and PHP floors; the WooCommerce floor is settled in §15 1) |
 | Research | factory `research/performant-dealer-applications.md` (figures of 2026-12-25) |
 | Prefix | `perfda_` (options, hooks, meta, table, shortcode, block namespace); namespace `Performant\DealerApplications`. Searched `specs/` on 2026-12-25: unused by any other spec |
@@ -40,7 +40,7 @@ A store that sells to dealers, contractors or distributors wants to vet them bef
 
 ## 4. Competitors and our angle
 
-Figures from the factory research of 2026-12-25 (WordPress.org API). Feature rows come from the plugins' readmes and were not re-read on the plugin pages for this draft; the developer reads them before the first release (§15, 2).
+Figures from the factory research of 2026-12-25 (WordPress.org API). Feature rows were checked on 2026-12-29 against each plugin's WordPress.org page and readme (sources in §16). Only free features count: what a page marks as Pro, Premium or paid is not a row.
 
 | Plugin | Active installs | Last updated | Rating | Does well | Falls short |
 | --- | --- | --- | --- | --- | --- |
@@ -51,17 +51,23 @@ Figures from the factory research of 2026-12-25 (WordPress.org API). Feature row
 
 **Our angle in one sentence:** the smallest plugin that only does "apply, review, approve" for a store, with spam protection and privacy tools built in and free.
 
-| Their free version | Ours (v0.1 / later / not doing) | Where |
+| Their free version | Ours (v0.1 / later / not doing / decide) | Where |
 | --- | --- | --- |
-| Registration or request form for wholesale customers | v0.1 (shortcode and block) | F1 |
-| Manual approval or rejection by the owner | v0.1 | F3 |
-| Role assigned on approval | v0.1, from the owner's list of trade roles | F3, F5 |
-| Emails to the owner and the customer | v0.1 | F4 |
-| Spam protection | v0.1: honeypot, time check, rate limit (reCAPTCHA is not used: it is an outside service) | F2 |
-| Extra form fields beyond the basics | later | §7 |
-| File upload (business licence) | later | §7 |
-| Approve by a link in the email | later | §7 |
-| Auto-approve | not doing in v0.1 | §7 |
+| Registration or request form for wholesale customers (Whols, WholesaleX; B2BKing's registration is Premium) | v0.1 (shortcode and block) | F1 |
+| Manual approval or rejection by the owner (all four) | v0.1 | F3 |
+| Role assigned on approval (Whols, for existing customers) | v0.1, from the owner's list of trade roles | F3, F5 |
+| Emails to the owner and the customer (New User Approve, B2BKing, Whols, WholesaleX) | v0.1 | F4 |
+| Spam protection (none of the four free versions has one but WholesaleX's reCAPTCHA, listed below) | v0.1: honeypot, time check, rate limit (reCAPTCHA is not used: it is an outside service) | F2 |
+| Google reCAPTCHA (WholesaleX) | not doing | §6 1 |
+| Extra form fields beyond the basics (Whols, WholesaleX: standard fields only) | later | §7 |
+| File upload (business licence): none of the four free versions (Whols and B2BKing sell it as Pro or Premium) | later | §7 |
+| Approve by a link in the email: none of the four free versions (Whols sells it as Pro) | later | §7 |
+| Auto-approve (WholesaleX, per role) | later | §7 |
+| Email confirmation before approval (WholesaleX) | decide | — |
+| Customizable approval and rejection emails (WholesaleX) | decide | — |
+| Customers or applications as CSV import and export (WholesaleX) | decide | — |
+| Zapier triggers on approve and deny (New User Approve, basic; its extended triggers are Pro) | not doing | §6 1 |
+| Mobile app to approve or deny from a phone, with push notifications (New User Approve) | decide | — |
 | Pricing, tax exemption, groups | not doing: other plugins | §7 |
 
 ## 5. Search keywords
@@ -245,7 +251,7 @@ Edge cases to test: an email in capitals or with a plus tag; a Unicode name; a m
 ## 15. Open questions
 
 1. ~~The WooCommerce version floor, and `wc_create_new_customer`.~~ Settled: approval calls `wp_insert_user()` with `wc_create_new_customer_username()` for the login (WooCommerce's username rules) and then `wp_new_user_notification( $id, null, 'user' )`. `wc_create_new_customer()` is not used: it also sends WooCommerce's own new-account email and refuses an empty password when "generate password" is off. Both functions exist on the plugin header's floor (WooCommerce 11.2); confirmed in `ApprovalTest` on the dev stack.
-2. Read the competitors' plugin pages and free readmes and fix the feature table in §4 before the first release. *The developer.*
+2. ~~Read the competitors' plugin pages and free readmes and fix the feature table in §4 before the first release. *The developer.*~~ **Resolved 2026-12-29 (#94):** the four free plugin pages and readmes were read (sources in §16); §4's rows are confirmed or added, and the four `decide` rows are for the owner.
 3. Whether the signed time token needs to rotate its key on a schedule; the default is no. *The developer, first F2 issue.*
 4. The shortcode's behaviour for a visitor who is logged in and already holds a trade role: this spec shows a message "You already have a trade account." *The developer confirms it against WooCommerce's account pages.* **Answered (#75):** kept. Shown only to a signed-in user who holds a trade role, about their own account; it never depends on a submitted email, so §6 9 holds. A signed-out visitor and a signed-in customer without a trade role see the form. Proved by `FormTest::test_trade_user_sees_notice_customer_sees_form`. WooCommerce's My account page is its standard `[woocommerce_my_account]` page and does not repeat the notice's wording.
 
@@ -255,3 +261,4 @@ Edge cases to test: an email in capitals or with a plus tag; a Unicode name; a m
 - New User Approve reviews: https://wordpress.org/support/plugin/new-user-approve/reviews/ (2026-12-25).
 - WooCommerce Wholesale Prices reviews: https://wordpress.org/support/plugin/woocommerce-wholesale-prices/reviews/ (2026-12-25).
 - Whols, B2BKing, WholesaleX plugin pages (premium lists): https://wordpress.org/plugins/whols/ , https://wordpress.org/plugins/b2bking-wholesale-for-woocommerce/ , https://wordpress.org/plugins/wholesalex/ (2026-12-25).
+- Free features, read 2026-12-29: plugin pages https://wordpress.org/plugins/new-user-approve/ , https://wordpress.org/plugins/b2bking-wholesale-for-woocommerce/ , https://wordpress.org/plugins/whols/ , https://wordpress.org/plugins/wholesalex/ ; readmes from https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request[slug]=SLUG (versions read: New User Approve 3.3.2, B2BKing 5.2.90, Whols 2.4.18, WholesaleX 3.2.5).
