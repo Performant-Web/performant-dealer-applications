@@ -115,48 +115,48 @@ Chosen from the competitors' names and the research's seed phrases (volumes not 
 Words used below: an *application* is one stored row, with status `pending`, `approved` or `declined`. *Trade roles* are the roles the owner has ticked in the settings (F5). *The owner address* is the setting `perfda_owner_email`, defaulting to the WordPress administrator email.
 
 1. **F1 Apply:** a visitor opens a page with the form, fills it in and sends it.
-   - [ ] Given a page with the shortcode or block, when it loads, then it shows five fields (name, company, email, phone, message) and a submit button, and the page's HTML holds no per-visitor value (so a page cache can store it).
-   - [ ] Given a valid submission, when sent, then one row is stored with status `pending`, the visitor sees "Thanks. We'll email you when we have decided.", and the owner address is emailed (F4).
-   - [ ] Given a missing name, a bad email, or a message over 2,000 characters, when sent, then nothing is stored and the field's error is shown with the typed values kept.
-   - [ ] Given an email that already has a pending application, or already belongs to a user holding a trade role, when sent, then the visitor sees the same thanks message, and no second row or email is created.
-   - [ ] Given a visitor with JavaScript off, when they send the form, then it works (a normal POST), and an error shows on the reloaded page.
-   - [ ] Given a plain POST to the form's address with the fields and no cookie, from a script, when it passes the F2 checks, then it is stored: nothing in the flow requires a nonce or a login.
+   - [x] Given a page with the shortcode or block, when it loads, then it shows five fields (name, company, email, phone, message) and a submit button, and the page's HTML holds no per-visitor value (so a page cache can store it).
+   - [x] Given a valid submission, when sent, then one row is stored with status `pending`, the visitor sees "Thanks. We'll email you when we have decided.", and the owner address is emailed (F4).
+   - [x] Given a missing name, a bad email, or a message over 2,000 characters, when sent, then nothing is stored and the field's error is shown with the typed values kept.
+   - [x] Given an email that already has a pending application, or already belongs to a user holding a trade role, when sent, then the visitor sees the same thanks message, and no second row or email is created.
+   - [x] Given a visitor with JavaScript off, when they send the form, then it works (a normal POST), and an error shows on the reloaded page.
+   - [x] Given a plain POST to the form's address with the fields and no cookie, from a script, when it passes the F2 checks, then it is stored: nothing in the flow requires a nonce or a login.
 2. **F2 Spam checks:** every submission passes three server-side checks, with no outside service.
-   - [ ] Given a hidden "website" field that is filled, when sent, then nothing is stored, no email is sent, and the visitor sees the same thanks message.
-   - [ ] Given a signed time token issued when the form was rendered (a timestamp signed with a key kept in the options table, in a hidden field), when the submission arrives less than 3 seconds after it, or more than 24 hours after it, or the signature is wrong, then it is refused with "Please wait a moment and try again." and nothing is stored.
-   - [ ] Given the page is served from a cache, when the token is 23 hours old, then the form still works: the token is checked against the key, not a session. At 25 hours old (past the one-day limit) it is refused as above.
-   - [ ] Given more than 5 submissions from one address in an hour, or more than 3 for one email in a day, when another arrives, then it is refused with "Please wait a moment and try again." (the same message as a bad token, so the visitor can't tell the checks apart) and nothing is stored. The address is counted as a hash held in a transient, not stored (§13).
-   - [ ] Given the owner's filter `perfda_form_limits` changes the numbers, then the new numbers apply.
+   - [x] Given a hidden "website" field that is filled, when sent, then nothing is stored, no email is sent, and the visitor sees the same thanks message.
+   - [x] Given a signed time token issued when the form was rendered (a timestamp signed with a key kept in the options table, in a hidden field), when the submission arrives less than 3 seconds after it, or more than 24 hours after it, or the signature is wrong, then it is refused with "Please wait a moment and try again." and nothing is stored.
+   - [x] Given the page is served from a cache, when the token is 23 hours old, then the form still works: the token is checked against the key, not a session. At 25 hours old (past the one-day limit) it is refused as above.
+   - [x] Given more than 5 submissions from one address in an hour, or more than 3 for one email in a day, when another arrives, then it is refused with "Please wait a moment and try again." (the same message as a bad token, so the visitor can't tell the checks apart) and nothing is stored. The address is counted as a hash held in a transient, not stored (§13).
+   - [x] Given the owner's filter `perfda_form_limits` changes the numbers, then the new numbers apply.
 3. **F3 Review and decide:** the owner opens Dealer Applications and approves or declines.
-   - [ ] Given a user with `manage_woocommerce`, when they open the screen, then they see applications newest first, filterable by status, with name, company, email, phone, message and date; and a user without it gets the standard no-permission page.
-   - [ ] Given a pending application, when the owner chooses Approve and a role (default: the first trade role) and confirms, then status is `approved`, the account change in F5 happens, and the applicant is emailed (F4).
-   - [ ] Given a pending application, when the owner chooses Decline, then status is `declined` with the decision date, and the applicant is emailed.
-   - [ ] Given an application already decided, when the same action is sent again, then nothing changes, nothing is emailed, and the screen says "Already decided."
-   - [ ] Given a hand-made request for Approve with no nonce, or a role that is not a trade role, then it is refused and nothing changes.
-   - [ ] Given bulk actions on selected applications, when "Decline" is chosen, then each is declined once and a count notice shows. Bulk approve is not offered.
+   - [x] Given a user with `manage_woocommerce`, when they open the screen, then they see applications newest first, filterable by status, with name, company, email, phone, message and date; and a user without it gets the standard no-permission page.
+   - [x] Given a pending application, when the owner chooses Approve and a role (default: the first trade role) and confirms, then status is `approved`, the account change in F5 happens, and the applicant is emailed (F4).
+   - [x] Given a pending application, when the owner chooses Decline, then status is `declined` with the decision date, and the applicant is emailed.
+   - [x] Given an application already decided, when the same action is sent again, then nothing changes, nothing is emailed, and the screen says "Already decided."
+   - [x] Given a hand-made request for Approve with no nonce, or a role that is not a trade role, then it is refused and nothing changes.
+   - [x] Given bulk actions on selected applications, when "Decline" is chosen, then each is declined once and a count notice shows. Bulk approve is not offered.
 4. **F4 Emails:** three emails, from the site's own mail (`wp_mail`), plain text, filterable.
-   - [ ] Given a new application, then the owner address gets name, company, email, phone, the message and a link to the screen.
-   - [ ] Given an approval, then the applicant gets a message that says they are approved and, for a new account, the WordPress set-password email (F5); given a decline, a short polite message, with no reason from the owner unless the owner typed one in the decision box.
-   - [ ] Given `wp_mail` returns false, then the application shows "Email not sent" with a "Send again" action, and the event is in the log (CORE C6). The decision itself still stands.
-   - [ ] Given any email, then the applicant's message text is never put into another applicant's email, and header injection characters (newlines) in name or email are removed or the application refused.
+   - [x] Given a new application, then the owner address gets name, company, email, phone, the message and a link to the screen.
+   - [x] Given an approval, then the applicant gets a message that says they are approved and, for a new account, the WordPress set-password email (F5); given a decline, a short polite message, with no reason from the owner unless the owner typed one in the decision box.
+   - [x] Given `wp_mail` returns false, then the application shows "Email not sent" with a "Send again" action, and the event is in the log (CORE C6). The decision itself still stands.
+   - [x] Given any email, then the applicant's message text is never put into another applicant's email, and header injection characters (newlines) in name or email are removed or the application refused.
 5. **F5 Approval creates or updates the account:** the owner may later choose to review accounts by hand instead.
-   - [ ] Given an email that has no user, when approved, then a user with the WooCommerce `customer` role plus the chosen trade role is created with a generated username, the name and phone saved to billing fields, and WordPress's set-password email is sent.
-   - [ ] Given an email that belongs to a user, when approved, then the chosen trade role is added and the user's other roles are kept.
-   - [ ] Given the chosen role is `administrator`, or any role with `manage_options`, `edit_users`, `promote_users` or `install_plugins`, or any role not ticked in settings, then it is refused at save and at approval, with a message.
-   - [ ] Given the settings screen, then it lists only roles that pass that test, and none is ticked by default; until one is ticked, Approve is disabled with "Choose a trade role in Settings first."
-   - [ ] Given a site developer hooks `perfda_after_approval( int $user_id, int $application_id )`, when an application is approved, then the action runs once with the new or updated user's id and the application id. Nothing in this plugin shows a pay-on-account tickbox or edits Purchase Orders' data directly. The tickbox is later (§7), once Performant Purchase Orders documents the function to call.
-   - [ ] Given the user creation fails (for example a username clash or a hook returns an error), then the application stays `pending`, the error is shown, and no email is sent.
+   - [x] Given an email that has no user, when approved, then a user with the WooCommerce `customer` role plus the chosen trade role is created with a generated username, the name and phone saved to billing fields, and WordPress's set-password email is sent.
+   - [x] Given an email that belongs to a user, when approved, then the chosen trade role is added and the user's other roles are kept.
+   - [x] Given the chosen role is `administrator`, or any role with `manage_options`, `edit_users`, `promote_users` or `install_plugins`, or any role not ticked in settings, then it is refused at save and at approval, with a message.
+   - [x] Given the settings screen, then it lists only roles that pass that test, and none is ticked by default; until one is ticked, Approve is disabled with "Choose a trade role in Settings first."
+   - [x] Given a site developer hooks `perfda_after_approval( int $user_id, int $application_id )`, when an application is approved, then the action runs once with the new or updated user's id and the application id. Nothing in this plugin shows a pay-on-account tickbox or edits Purchase Orders' data directly. The tickbox is later (§7), once Performant Purchase Orders documents the function to call.
+   - [x] Given the user creation fails (for example a username clash or a hook returns an error), then the application stays `pending`, the error is shown, and no email is sent.
 6. **F6 Retention:** declined applications are deleted after a setting of days.
-   - [ ] Given a retention of N days (default 90, range 7 to 3650; an owner can type 0 to keep until deleted by hand), when a declined application's decision date is older than N days, then a daily batch deletes it, 100 rows per batch, and logs the count.
-   - [ ] Given pending applications, then they are never deleted by retention. Approved applications are kept (they are the owner's record of the decision) and are removed by the eraser or by hand.
-   - [ ] Given the owner deletes an application by hand, then its row is removed at once.
+   - [x] Given a retention of N days (default 90, range 7 to 3650; an owner can type 0 to keep until deleted by hand), when a declined application's decision date is older than N days, then a daily batch deletes it, 100 rows per batch, and logs the count.
+   - [x] Given pending applications, then they are never deleted by retention. Approved applications are kept (they are the owner's record of the decision) and are removed by the eraser or by hand.
+   - [x] Given the owner deletes an application by hand, then its row is removed at once.
 7. **F7 Privacy tools:**
-   - [ ] Given a request in Tools → Export Personal Data for an email, then the export holds that person's applications (all fields, dates, status).
-   - [ ] Given Tools → Erase Personal Data for an email, then its applications are deleted and the result says how many; the WordPress user, if any, is untouched (WordPress's own eraser handles users).
-   - [ ] Given the Privacy Policy guide, then it suggests text naming what is stored, why, the retention setting, and that no outside service is used.
+   - [x] Given a request in Tools → Export Personal Data for an email, then the export holds that person's applications (all fields, dates, status).
+   - [x] Given Tools → Erase Personal Data for an email, then its applications are deleted and the result says how many; the WordPress user, if any, is untouched (WordPress's own eraser handles users).
+   - [x] Given the Privacy Policy guide, then it suggests text naming what is stored, why, the retention setting, and that no outside service is used.
 8. **F8 Developer hooks:**
-   - [ ] Given `perfda_application_is_approvable( bool, array $application )` returns false, then Approve is refused with its message.
-   - [ ] Given `perfda_after_approval` and `perfda_after_decline` actions, then each fires once per decision with the ids. `perfda_after_decline( int $application_id, string $note )` also passes the owner's optional message to the applicant (`''` for bulk decline); the note is emailed, never stored.
+   - [x] Given `perfda_application_is_approvable( bool, array $application )` returns false, then Approve is refused with its message.
+   - [x] Given `perfda_after_approval` and `perfda_after_decline` actions, then each fires once per decision with the ids. `perfda_after_decline( int $application_id, string $note )` also passes the owner's optional message to the applicant (`''` for bulk decline); the note is emailed, never stored.
 
 ## 9. Design
 
@@ -252,7 +252,7 @@ Edge cases to test: an email in capitals or with a plus tag; a Unicode name; a m
 
 1. ~~The WooCommerce version floor, and `wc_create_new_customer`.~~ Settled: approval calls `wp_insert_user()` with `wc_create_new_customer_username()` for the login (WooCommerce's username rules) and then `wp_new_user_notification( $id, null, 'user' )`. `wc_create_new_customer()` is not used: it also sends WooCommerce's own new-account email and refuses an empty password when "generate password" is off. Both functions exist on the plugin header's floor (WooCommerce 11.2); confirmed in `ApprovalTest` on the dev stack.
 2. ~~Read the competitors' plugin pages and free readmes and fix the feature table in §4 before the first release. *The developer.*~~ **Resolved 2026-12-29 (#94):** the four free plugin pages and readmes were read (sources in §16); §4's rows are confirmed or added, and the four `decide` rows are for the owner.
-3. Whether the signed time token needs to rotate its key on a schedule; the default is no. *The developer, first F2 issue.*
+3. Whether the signed time token needs to rotate its key on a schedule; the default is no. *The developer, first F2 issue.* **Answered (#10):** the key does not rotate on a schedule; a rotation would break every cached page.
 4. The shortcode's behaviour for a visitor who is logged in and already holds a trade role: this spec shows a message "You already have a trade account." *The developer confirms it against WooCommerce's account pages.* **Answered (#75):** kept. Shown only to a signed-in user who holds a trade role, about their own account; it never depends on a submitted email, so §6 9 holds. A signed-out visitor and a signed-in customer without a trade role see the form. Proved by `FormTest::test_trade_user_sees_notice_customer_sees_form`. WooCommerce's My account page is its standard `[woocommerce_my_account]` page and does not repeat the notice's wording.
 
 ## 16. Sources
