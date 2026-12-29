@@ -12,12 +12,20 @@ namespace Performant\DealerApplications\Tests;
 use Performant\DealerApplications\Admin\ApplicationsScreen;
 use Performant\DealerApplications\Applications;
 use Performant\DealerApplications\Lifecycle;
+use Performant\DealerApplications\Settings;
 use WP_UnitTestCase;
 
 /**
  * Covers ApplicationsScreen and ApplicationsTable.
  */
 class ApplicationsScreenTest extends WP_UnitTestCase {
+
+	/**
+	 * Whether this test added the customer role, so tear_down removes it again.
+	 *
+	 * @var bool
+	 */
+	private bool $added_customer_role = false;
 
 	public function set_up(): void {
 		parent::set_up();
@@ -40,6 +48,14 @@ class ApplicationsScreenTest extends WP_UnitTestCase {
 		$_GET     = array();
 		$_POST    = array();
 		$_REQUEST = array();
+		delete_option( Settings::TRADE_ROLES );
+		if ( get_role( 'wholesale_b' ) ) {
+			remove_role( 'wholesale_b' );
+		}
+		if ( $this->added_customer_role ) {
+			remove_role( 'customer' );
+			$this->added_customer_role = false;
+		}
 		parent::tear_down();
 	}
 
@@ -336,5 +352,32 @@ class ApplicationsScreenTest extends WP_UnitTestCase {
 		$this->assertGreaterThanOrEqual( 4, substr_count( $html, '&lt;script&gt;alert(1)&lt;/script&gt;' ) );
 		$this->assertStringContainsString( 'o&#039;neil+x@example.com', $html );
 		$this->assertStringNotContainsString( "o'neil", $html );
+	}
+
+	/**
+	 * SPEC §8 F3: Approve preselects the first trade role, in the order the settings store them.
+	 */
+	public function test_approve_role_select_starts_with_the_first_trade_role(): void {
+		if ( ! get_role( 'customer' ) ) {
+			add_role( 'customer', 'Customer', array( 'read' => true ) );
+			$this->added_customer_role = true;
+		}
+		add_role( 'wholesale_b', 'Wholesale B', array( 'read' => true ) );
+		Settings::set_trade_roles( array( 'wholesale_b', 'customer' ) );
+		$this->seed( 1 );
+		$this->as_role( 'shop_manager' );
+		$html = $this->render();
+
+		$dom = new \DOMDocument();
+		libxml_use_internal_errors( true );
+		$dom->loadHTML( '<?xml encoding="utf-8" ?>' . $html );
+		libxml_clear_errors();
+		$xpath   = new \DOMXPath( $dom );
+		$options = $xpath->query( '//select[@name="perfda_role"]/option' );
+		$this->assertNotFalse( $options );
+		$this->assertGreaterThanOrEqual( 2, $options->length );
+		$this->assertSame( 'wholesale_b', $options->item( 0 )->getAttribute( 'value' ) );
+		$this->assertSame( 'customer', $options->item( 1 )->getAttribute( 'value' ) );
+		$this->assertSame( 0, $xpath->query( '//select[@name="perfda_role"]/option[@selected]' )->length );
 	}
 }
