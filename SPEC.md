@@ -7,7 +7,7 @@
 | Slug | `performant-dealer-applications` (free on WordPress.org: yes, checked 2026-12-25; recheck before submission) |
 | Status | draft |
 | Category | store-operations |
-| Last updated | 2026-12-29 |
+| Last updated | 2026-12-30 |
 | Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce 11.2 or later (the plugin header's floor; `research/PRODUCTION_PROFILE.md` gives the WordPress and PHP floors; the WooCommerce floor is settled in §15 1) |
 | Research | factory `research/performant-dealer-applications.md` (figures of 2026-12-25) |
 | Prefix | `perfda_` (options, hooks, meta, table, shortcode, block namespace); namespace `Performant\DealerApplications`. Searched `specs/` on 2026-12-25: unused by any other spec |
@@ -51,7 +51,7 @@ Figures from the factory research of 2026-12-25 (WordPress.org API). Feature row
 
 **Our angle in one sentence:** the smallest plugin that only does "apply, review, approve" for a store, with spam protection and privacy tools built in and free.
 
-| Their free version | Ours (v0.1 / later / not doing / decide) | Where |
+| Their free version | Ours (v0.1 / v0.3 / not doing) | Where |
 | --- | --- | --- |
 | Registration or request form for wholesale customers (Whols, WholesaleX; B2BKing's registration is Premium) | v0.1 (shortcode and block) | F1 |
 | Manual approval or rejection by the owner (all four) | v0.1 | F3 |
@@ -59,15 +59,15 @@ Figures from the factory research of 2026-12-25 (WordPress.org API). Feature row
 | Emails to the owner and the customer (New User Approve, B2BKing, Whols, WholesaleX) | v0.1 | F4 |
 | Spam protection (none of the four free versions has one but WholesaleX's reCAPTCHA, listed below) | v0.1: honeypot, time check, rate limit (reCAPTCHA is not used: it is an outside service) | F2 |
 | Google reCAPTCHA (WholesaleX) | not doing | §6 1 |
-| Extra form fields beyond the basics (Whols, WholesaleX: standard fields only) | later | §7 |
-| File upload (business licence): none of the four free versions (Whols and B2BKing sell it as Pro or Premium) | later | §7 |
-| Approve by a link in the email: none of the four free versions (Whols sells it as Pro) | later | §7 |
-| Auto-approve (WholesaleX, per role) | later | §7 |
-| Email confirmation before approval (WholesaleX) | decide | — |
-| Customizable approval and rejection emails (WholesaleX) | decide | — |
-| Customers or applications as CSV import and export (WholesaleX) | decide | — |
+| Extra form fields beyond the basics (Whols, WholesaleX: standard fields only) | v0.3, free: up to 5 owner-defined text fields | F9 |
+| File upload (business licence): none of the four free versions (Whols and B2BKing sell it as Pro or Premium) | not doing: a public unauthenticated upload is a security and personal-data risk; the message can ask the applicant to email a licence | §7 |
+| Approve by a link in the email: none of the four free versions (Whols sells it as Pro) | not doing: the owner email already links to the application on the screen, behind the login and nonce | §7 |
+| Auto-approve (WholesaleX, per role) | not doing: only an owner's approval creates or changes a user (§6 8) | §6 8 |
+| Email confirmation before approval (WholesaleX) | not doing: F2 stops bots and the owner reviews every application; it would send an extra email | §7 |
+| Customizable approval and rejection emails (WholesaleX) | v0.3, free: subject and body editable, with placeholders | F10 |
+| Customers or applications as CSV import and export (WholesaleX) | v0.3, free: export only of the applications list; import is not doing | F11, §7 |
 | Zapier triggers on approve and deny (New User Approve, basic; its extended triggers are Pro) | not doing | §6 1 |
-| Mobile app to approve or deny from a phone, with push notifications (New User Approve) | decide | — |
+| Mobile app to approve or deny from a phone, with push notifications (New User Approve) | not doing: it needs an outside service (§6 1) | §6 1 |
 | Pricing, tax exemption, groups | not doing: other plugins | §7 |
 
 ## 5. Search keywords
@@ -107,8 +107,11 @@ Chosen from the competitors' names and the research's seed phrases (volumes not 
 | Documented action `perfda_after_approval` for "approved to pay on account" | yes |
 | Tickbox "Also approve for pay on account" | later, once Performant Purchase Orders ships and documents the function to call (F5) |
 | Filter to decide whether an application may be approved | yes |
+| Extra form fields: up to 5 owner-defined text fields (F9) | v0.3 |
+| Customizable owner, approval and decline emails (F10) | v0.3 |
+| CSV export of the applications list (F11) | v0.3 |
 
-**Not doing (v1), and why:** custom fields, file uploads, several forms, approval from an email link, notes, auto-approve, reCAPTCHA or any captcha service, tax-exempt flags, prices by role, groups, a login or registration page replacement. Each adds weight the small first version does not need, or belongs to another plugin. The plugin does not change how WooCommerce registers customers.
+**Not doing (v1), and why:** file uploads (a public unauthenticated upload; applicants can be asked in the message to email a licence), several forms, approval from an email link (the owner email already links to the screen, behind the login), notes, auto-approve (§6 8), email confirmation before approval, CSV import, a mobile app with push notifications (an outside service), reCAPTCHA or any captcha service, tax-exempt flags, prices by role, groups, a login or registration page replacement. Free-text custom fields are not in v0.1 but are planned for v0.3 (F9: at most 5 text fields, no types, no uploads). Each adds weight the small first version does not need, or belongs to another plugin. The plugin does not change how WooCommerce registers customers.
 
 ## 8. User flows and acceptance criteria
 
@@ -157,15 +160,31 @@ Words used below: an *application* is one stored row, with status `pending`, `ap
 8. **F8 Developer hooks:**
    - [x] Given `perfda_application_is_approvable( bool, array $application )` returns false, then Approve is refused with its message.
    - [x] Given `perfda_after_approval` and `perfda_after_decline` actions, then each fires once per decision with the ids. `perfda_after_decline( int $application_id, string $note )` also passes the owner's optional message to the applicant (`''` for bulk decline); the note is emailed, never stored.
+9. **F9 Extra form fields (v0.3):** the owner adds up to 5 text fields to the form.
+   - [ ] Given Settings, when the owner adds a field with a label, a required tick and one line or several lines, then up to 5 are kept, and a sixth is refused with a message. With none defined the form is the five fields of F1 and nothing else changes.
+   - [ ] Given defined fields, when the form loads, then each shows after the message field, and the page's HTML still holds no per-visitor value.
+   - [ ] Given a required field left empty or an answer over 1,000 characters, when sent, then nothing is stored and the field's error is shown with the typed values kept.
+   - [ ] Given a valid submission, then the answers are stored as plain text in one JSON column of the applications table, keyed by field id with the label at the time of saving; the list screen and the owner email (F4) show them, escaped on output; the applicant's own answers never appear in another applicant's response or email (§6 4).
+   - [ ] Given F7, then the exporter includes the answers and the eraser deletes them with the row.
+   - [ ] Given a field is removed or renamed, then stored answers keep the label they were saved with.
+10. **F10 Customizable emails (v0.3):** the owner edits the three emails on the Settings tab.
+   - [ ] Given Settings, then each of the owner, approval and decline emails has a subject and a plain-text body, with the placeholders `{name}`, `{company}` and `{site}`, and a "Reset to default" link that restores the built-in text.
+   - [ ] Given a saved template, when an email is sent, then the placeholders are replaced with the application's values, newlines are removed from the subject, and the existing filters still run on the result.
+   - [ ] Given an unknown placeholder or an empty body, then the unknown placeholder is left as typed and an empty body falls back to the default.
+   - [ ] Given the applicant's name contains placeholder-like text, then it is not expanded a second time, and one applicant's data never reaches another's email (§6 4).
+11. **F11 CSV export (v0.3):** the owner downloads the applications list as a file. Import is not offered.
+   - [ ] Given a user with `manage_woocommerce`, when they choose Export on the list with a status filter, then they download a CSV of the applications in that status (all if none), by `admin-post.php` with a nonce; a user without the capability, or a request without a nonce, is refused.
+   - [ ] Given a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, then it is written with a leading apostrophe so a spreadsheet does not run it as a formula.
+   - [ ] Given 1,000 rows, then the file is written in batches without loading every row at once, and the request makes no outside call (§6 1).
 
 ## 9. Design
 
-- **Components** (14, one job each; CORE excluded): `Lifecycle` (activation, uninstall, version check; CORE C12), `Settings` (owner address, trade roles, retention, keep data, the form key and the capability), `Applications` (the table's one reader and writer, with the status rules), `Form` (shortcode and block render, the field list), `Submission` (reads a POST, validates, stores, returns the one response), `SpamGuard` (honeypot, signed time token, rate limit), `Roles` (the one rule that says which roles may be granted), `Approval` (approve and decline, creating or updating the user; the only code that touches users), `Mailer` (the three emails, send-again), `Admin\ApplicationsScreen` (menu, delete and bulk handlers, notices), `Admin\ApplicationsTable` (the `WP_List_Table`: columns, status views, row actions, the decision controls, bulk actions), `Admin\SettingsScreen`, `Privacy` (exporter, eraser, policy text; uses CORE C13), `Retention` (the daily batch via CORE C5).
+- **Components** (14, one job each; CORE excluded): `Lifecycle` (activation, uninstall, version check; CORE C12), `Settings` (owner address, trade roles, retention, keep data, the form key and the capability), `Applications` (the table's one reader and writer, with the status rules), `Form` (shortcode and block render, the field list), `Submission` (reads a POST, validates, stores, returns the one response), `SpamGuard` (honeypot, signed time token, rate limit), `Roles` (the one rule that says which roles may be granted), `Approval` (approve and decline, creating or updating the user; the only code that touches users), `Mailer` (the three emails, send-again), `Admin\ApplicationsScreen` (menu, delete and bulk handlers, notices), `Admin\ApplicationsTable` (the `WP_List_Table`: columns, status views, row actions, the decision controls, bulk actions), `Admin\SettingsScreen`, `Privacy` (exporter, eraser, policy text; uses CORE C13), `Retention` (the daily batch via CORE C5). **Added in v0.3** (SPEC change, built later): `CustomFields` (F9: the field definitions and their answers), `EmailTemplates` (F10: stored templates and placeholders; used by `Mailer`), `Admin\CsvExport` (F11).
 - **Data:**
 
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
-| Applications | custom table `{prefix}perfda_applications`: `id`, `status` (`pending`, `approved`, `declined`), `name`, `company`, `email`, `phone`, `message`, `created_at`, `decided_at`, `user_id` (null until approved), `mail_status`; indexes on `status`, `email`, `decided_at`. Row cap 10,000: past it the form refuses with "Applications are closed for now." and the owner sees a notice | none | yes, unless "keep data" |
+| Applications | custom table `{prefix}perfda_applications`: `id`, `status` (`pending`, `approved`, `declined`), `name`, `company`, `email`, `phone`, `message`, `created_at`, `decided_at`, `user_id` (null until approved), `mail_status`, and from v0.3 `extra` (JSON of the answers to F9, null if none); indexes on `status`, `email`, `decided_at`. Row cap 10,000: past it the form refuses with "Applications are closed for now." and the owner sees a notice | none | yes, unless "keep data" |
 | Trade roles ticked | option `perfda_trade_roles` (array, autoload off) | none | yes |
 | Owner address | option `perfda_owner_email` | the administrator email at activation | yes |
 | Retention days | option `perfda_retention_days` | 90 | yes |
@@ -174,6 +193,7 @@ Words used below: an *application* is one stored row, with status `pending`, `ap
 | Form answers and list notices | transients `perfda_r_*` (the form's errors and typed values, 10 minutes) and `perfda_notice_<user id>` (the list's one message, 5 minutes) | none | `perfda_r_*` yes; `perfda_notice_*` no: it expires within 5 minutes and uninstall does not delete it |
 | Keep data on uninstall | option `perfda_keep_data` | off | yes |
 | Event log | option `perfda_log` (autoload off; 200 lines, 30 days; ids and counts only) | none | yes |
+| Extra fields and email templates (v0.3) | options `perfda_custom_fields` and `perfda_email_templates` (autoload off) | none; built-in text | yes |
 | Schema version | option `perfda_db_version` | set on activation | yes |
 
 - **Hooks and REST:** no custom REST routes; the form posts to `admin-post.php` (action `perfda_apply`, for logged-out and logged-in visitors, no nonce, checks per F2). Admin actions use `admin-post.php` with a nonce and `manage_woocommerce`. Filters: `perfda_form_limits`, `perfda_application_is_approvable`, `perfda_trade_role_choices`, `perfda_capability` (default `manage_woocommerce`). Actions: `perfda_application_created`, `perfda_after_approval`, `perfda_after_decline`. These are the public names and are documented in the readme.
@@ -191,6 +211,9 @@ Words used below: an *application* is one stored row, with status `pending`, `ap
 | `Privacy` | F7 | administrator |
 | `Retention` | F6 | administrator |
 | `Lifecycle` | §14 | administrator |
+| `CustomFields` (v0.3) | F9, F1, F7 | administrator, visitor |
+| `EmailTemplates` (v0.3) | F10, F4 | administrator |
+| `Admin\CsvExport` (v0.3) | F11 | shop_manager, administrator |
 
 ## 10. Performance budget
 
@@ -200,6 +223,7 @@ Words used below: an *application* is one stored row, with status `pending`, `ap
 | Page with the form | ≤ 1 query of ours (none when the settings are cached); no script; ≤ 2 KB of CSS, only on that page | query-count test and size test |
 | A submission (F1) | ≤ 4 queries of ours (rate check, duplicate check, insert, count) and 1 email | test on that request |
 | Applications screen (1,000 rows, 20 per page) | ≤ 5 queries of ours | test on the large fixture |
+| Page with the form, v0.3 | still ≤ 1 query of ours (the field definitions live in one cached option) | the same query-count test, with 5 fields |
 | Retention batch | 100 rows per batch, 20 s limit, resumable | test with 5,000 declined rows |
 
 Time budgets (submission under 300 ms) are recorded and judged nightly or at release, not in a PR gate.
@@ -232,6 +256,9 @@ Time budgets (submission under 300 ms) are recorded and judged nightly or at rel
 | F7 | PHPUnit: exporter and eraser by email | as the criteria; the user untouched |
 | §6 1 | outbound-request logger over every flow | no request leaves the site |
 | §6 7, P4 | e2e: a page with no form | no script or style of ours |
+| F9 (v0.3) | PHPUnit `CustomFieldsTest`; e2e: form with two fields | the limit of 5, required and length errors, answers stored, listed, exported and erased |
+| F10 (v0.3) | PHPUnit `EmailTemplatesTest` | placeholders replaced once, subject newlines removed, reset restores the default, empty body falls back |
+| F11 (v0.3) | PHPUnit `CsvExportTest` | capability and nonce refused, status filter, formula cells prefixed, batches, no outside request |
 | §14 | uninstall leftover scan | nothing left (table, options, transients, events) |
 
 Edge cases to test: an email in capitals or with a plus tag; a Unicode name; a message with HTML or `<script>` (stored raw, escaped on output, stripped in the email); an applicant whose username would clash; an existing user with the trade role already; the owner address missing or invalid; the table at its row cap; multisite; a logged-in customer who applies; two owners pressing Approve at once (second gets "Already decided").
