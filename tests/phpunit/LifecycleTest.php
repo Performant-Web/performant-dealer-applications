@@ -32,12 +32,38 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertTrue( Lifecycle::table_exists() );
 		$columns = $wpdb->get_col( $wpdb->prepare( 'DESCRIBE %i', Lifecycle::table_name() ) );
 		$this->assertSame(
-			array( 'id', 'status', 'name', 'company', 'email', 'phone', 'message', 'created_at', 'decided_at', 'user_id', 'mail_status' ),
+			array( 'id', 'status', 'name', 'company', 'email', 'phone', 'message', 'created_at', 'decided_at', 'user_id', 'mail_status', 'extra' ),
 			$columns
 		);
 		$indexes = array_unique( $wpdb->get_col( $wpdb->prepare( 'SHOW INDEX FROM %i', Lifecycle::table_name() ), 2 ) );
 		sort( $indexes );
 		$this->assertSame( array( 'PRIMARY', 'decided_at', 'email', 'status' ), $indexes );
+	}
+
+	public function test_version_2_upgrade_adds_extra_keeps_rows_and_options_and_is_repeatable() {
+		global $wpdb;
+		Lifecycle::maybe_upgrade();
+		$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i DROP COLUMN extra', Lifecycle::table_name() ) );
+		update_option( 'perfda_db_version', 1 );
+		$this->seed_row();
+		$before = $this->option_values();
+		$this->assertFalse( $this->extra_column_exists() );
+
+		Lifecycle::maybe_upgrade();
+
+		$this->assertTrue( $this->extra_column_exists() );
+		$this->assertSame( 1, $this->row_count() );
+		$this->assertSame( 2, (int) get_option( 'perfda_db_version' ) );
+		$after = $this->option_values();
+		unset( $before['perfda_db_version'] ); // The version is the one thing the upgrade changes.
+		unset( $after['perfda_db_version'] );
+		$this->assertSame( $before, $after );
+
+		Lifecycle::maybe_upgrade();
+
+		$this->assertTrue( $this->extra_column_exists() );
+		$this->assertSame( 2, (int) get_option( 'perfda_db_version' ) );
+		$this->assertSame( 1, $this->row_count() );
 	}
 
 	public function test_activation_adds_the_defaults_with_autoload_off_and_stores_the_version() {
@@ -69,7 +95,7 @@ class LifecycleTest extends WP_UnitTestCase {
 		Lifecycle::maybe_upgrade();
 
 		$this->assertTrue( Lifecycle::table_exists() );
-		$this->assertSame( 1, (int) get_option( 'perfda_db_version' ) );
+		$this->assertSame( Lifecycle::DB_VERSION, (int) get_option( 'perfda_db_version' ) );
 	}
 
 	public function test_maybe_upgrade_twice_changes_nothing() {
@@ -92,7 +118,7 @@ class LifecycleTest extends WP_UnitTestCase {
 		Lifecycle::maybe_upgrade();
 
 		$this->assertTrue( Lifecycle::table_exists() );
-		$this->assertSame( 1, (int) get_option( 'perfda_db_version' ) );
+		$this->assertSame( Lifecycle::DB_VERSION, (int) get_option( 'perfda_db_version' ) );
 	}
 
 	public function test_deactivation_unschedules_retention_and_keeps_the_data() {
@@ -186,6 +212,7 @@ class LifecycleTest extends WP_UnitTestCase {
 		$sites = array( get_current_blog_id(), $second, $third );
 		foreach ( $sites as $site ) {
 			$this->assertTrue( $this->on_site( $site, array( Lifecycle::class, 'table_exists' ) ), "site {$site}" );
+			$this->assertTrue( $this->on_site( $site, array( $this, 'extra_column_exists' ) ), "site {$site}" );
 		}
 
 		Lifecycle::uninstall();
@@ -253,6 +280,11 @@ class LifecycleTest extends WP_UnitTestCase {
 				'created_at' => gmdate( 'Y-m-d H:i:s' ),
 			)
 		);
+	}
+
+	public function extra_column_exists(): bool {
+		global $wpdb;
+		return null !== $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', Lifecycle::table_name(), 'extra' ) );
 	}
 
 	private function row_count(): int {
