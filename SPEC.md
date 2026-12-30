@@ -161,12 +161,12 @@ Words used below: an *application* is one stored row, with status `pending`, `ap
    - [x] Given `perfda_application_is_approvable( bool, array $application )` returns false, then Approve is refused with its message.
    - [x] Given `perfda_after_approval` and `perfda_after_decline` actions, then each fires once per decision with the ids. `perfda_after_decline( int $application_id, string $note )` also passes the owner's optional message to the applicant (`''` for bulk decline); the note is emailed, never stored.
 9. **F9 Extra form fields (v0.3):** the owner adds up to 5 text fields to the form.
-   - [ ] Given Settings, when the owner adds a field with a label, a required tick and one line or several lines, then up to 5 are kept, and a sixth is refused with a message. With none defined the form is the five fields of F1 and nothing else changes.
-   - [ ] Given defined fields, when the form loads, then each shows after the message field, and the page's HTML still holds no per-visitor value.
-   - [ ] Given a required field left empty or an answer over 1,000 characters, when sent, then nothing is stored and the field's error is shown with the typed values kept.
-   - [ ] Given a valid submission, then the answers are stored as plain text in one JSON column of the applications table, keyed by field id with the label at the time of saving; the list screen and the owner email (F4) show them, escaped on output; the applicant's own answers never appear in another applicant's response or email (§6 4).
-   - [ ] Given F7, then the exporter includes the answers and the eraser deletes them with the row.
-   - [ ] Given a field is removed or renamed, then stored answers keep the label they were saved with.
+   - [x] Given Settings, when the owner adds a field with a label, a required tick and one line or several lines, then up to 5 are kept, and a sixth is refused with a message. With none defined the form is the five fields of F1 and nothing else changes.
+   - [x] Given defined fields, when the form loads, then each shows after the message field, and the page's HTML still holds no per-visitor value.
+   - [x] Given a required field left empty or an answer over 1,000 characters, when sent, then nothing is stored and the field's error is shown with the typed values kept.
+   - [x] Given a valid submission, then the answers are stored as plain text in one JSON column of the applications table, keyed by field id with the label at the time of saving; the list screen and the owner email (F4) show them, escaped on output; the applicant's own answers never appear in another applicant's response or email (§6 4).
+   - [x] Given F7, then the exporter includes the answers and the eraser deletes them with the row.
+   - [x] Given a field is removed or renamed, then stored answers keep the label they were saved with.
 10. **F10 Customizable emails (v0.3):** the owner edits the three emails on the Settings tab.
    - [x] Given Settings, then each of the owner, approval and decline emails has a subject and a plain-text body, with the placeholders `{name}`, `{company}` and `{site}`, and a "Reset to default" link that restores the built-in text.
    - [x] Given a saved template, when an email is sent, then the placeholders are replaced with the application's values, newlines are removed from the subject, and the existing filters still run on the result.
@@ -266,7 +266,7 @@ Edge cases to test: an email in capitals or with a plus tag; a Unicode name; a m
 ## 13. Privacy, security and outside connections
 
 - **Outside requests:** none. No captcha, no spam-check service, no telemetry. The three emails use the site's own mail.
-- **Personal data stored:** name, company, email, phone and message of an applicant, with dates and status, in the site's own database. The legal basis is the applicant's own request. Retention: declined applications go after the setting; pending ones stay until decided or deleted; approved ones stay until the eraser or the owner removes them. The IP address is not stored; the rate limit keeps a one-way hash in a transient that expires in at most a day. Exporter, eraser and privacy-policy text: F7.
+- **Personal data stored:** name, company, email, phone and message of an applicant, and the answers to the owner's extra questions (F9), with dates and status, in the site's own database. The legal basis is the applicant's own request. Retention: declined applications go after the setting; pending ones stay until decided or deleted; approved ones stay until the eraser or the owner removes them. The IP address is not stored; the rate limit keeps a one-way hash in a transient that expires in at most a day. Exporter, eraser and privacy-policy text: F7.
 - **Security:** the public form is the only unauthenticated write. Its protection is F2, not a nonce (§6 6). Every input is sanitised on save and escaped on output; the stored message is plain text. Admin actions need `manage_woocommerce` and a nonce. Role grants pass `Roles` only. Error messages never say whether an email is already a customer (§6 9).
 - **External services:** the plugin makes no outside request, so the readme has no "External services" section; its Privacy section says that nothing is sent to an outside service.
 

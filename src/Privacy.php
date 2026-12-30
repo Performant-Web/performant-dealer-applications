@@ -146,7 +146,7 @@ final class Privacy {
 			$retention = sprintf( _n( 'Declined applications are deleted after %d day.', 'Declined applications are deleted after %d days.', $days, 'performant-dealer-applications' ), $days );
 		}
 		$sentences = array(
-			__( 'When you apply for a trade account, we store your name, company, email address, phone number and message, with the date and our decision, so that we can review your application.', 'performant-dealer-applications' ),
+			self::stored_sentence(),
 			$retention,
 			__( 'We keep approved applications as our record of the decision until you ask us to delete them.', 'performant-dealer-applications' ),
 			__( 'We email your application to our own address so that we can review it, and we email you our decision.', 'performant-dealer-applications' ),
@@ -156,21 +156,37 @@ final class Privacy {
 	}
 
 	/**
-	 * An application's fields as export name/value pairs, empty values left out.
+	 * The sentence naming what is stored; it mentions the extra answers only when the owner has defined fields (F9).
+	 */
+	private static function stored_sentence(): string {
+		if ( array() !== CustomFields::definitions() ) {
+			return __( 'When you apply for a trade account, we store your name, company, email address, phone number, message and your answers to our extra questions, with the date and our decision, so that we can review your application.', 'performant-dealer-applications' );
+		}
+		return __( 'When you apply for a trade account, we store your name, company, email address, phone number and message, with the date and our decision, so that we can review your application.', 'performant-dealer-applications' );
+	}
+
+	/**
+	 * An application's fields as export name/value pairs, empty values left out. Each answer follows
+	 * the message under the label it was saved with, so renaming a field later does not change it (F9).
 	 *
 	 * @param array<string,mixed> $row An application.
 	 * @return array<int,array{name:string,value:string}>
 	 */
 	private static function item_data( array $row ): array {
-		$pairs = array(
-			array( __( 'Name', 'performant-dealer-applications' ), (string) $row['name'] ),
-			array( __( 'Company', 'performant-dealer-applications' ), (string) $row['company'] ),
-			array( __( 'Email', 'performant-dealer-applications' ), (string) $row['email'] ),
-			array( __( 'Phone', 'performant-dealer-applications' ), (string) $row['phone'] ),
-			array( __( 'Message', 'performant-dealer-applications' ), (string) $row['message'] ),
-			array( __( 'Status', 'performant-dealer-applications' ), self::status_label( (string) $row['status'] ) ),
-			array( __( 'Applied on', 'performant-dealer-applications' ), self::date( $row['created_at'] ) ),
-			array( __( 'Decided on', 'performant-dealer-applications' ), self::date( $row['decided_at'] ) ),
+		$pairs = array_merge(
+			array(
+				array( __( 'Name', 'performant-dealer-applications' ), (string) $row['name'] ),
+				array( __( 'Company', 'performant-dealer-applications' ), (string) $row['company'] ),
+				array( __( 'Email', 'performant-dealer-applications' ), (string) $row['email'] ),
+				array( __( 'Phone', 'performant-dealer-applications' ), (string) $row['phone'] ),
+				array( __( 'Message', 'performant-dealer-applications' ), (string) $row['message'] ),
+			),
+			self::answer_pairs( $row['extra'] ?? array() ),
+			array(
+				array( __( 'Status', 'performant-dealer-applications' ), self::status_label( (string) $row['status'] ) ),
+				array( __( 'Applied on', 'performant-dealer-applications' ), self::date( $row['created_at'] ) ),
+				array( __( 'Decided on', 'performant-dealer-applications' ), self::date( $row['decided_at'] ) ),
+			)
 		);
 		$data  = array();
 		foreach ( $pairs as list( $name, $value ) ) {
@@ -182,6 +198,22 @@ final class Privacy {
 			}
 		}
 		return $data;
+	}
+
+	/**
+	 * The stored answers as label/value pairs, in the order stored.
+	 *
+	 * @param mixed $answers array<string,array{label:string,value:string}>, as decoded by Applications.
+	 * @return array<int,array{0:string,1:string}>
+	 */
+	private static function answer_pairs( $answers ): array {
+		$pairs = array();
+		foreach ( (array) $answers as $answer ) {
+			if ( is_array( $answer ) && isset( $answer['label'], $answer['value'] ) ) {
+				$pairs[] = array( (string) $answer['label'], (string) $answer['value'] );
+			}
+		}
+		return $pairs;
 	}
 
 	/**
