@@ -229,6 +229,11 @@ class LifecycleTest extends WP_UnitTestCase {
 		set_transient( 'perfda_rl_x', 3, HOUR_IN_SECONDS );
 		set_transient( 'perfda_r_x', 'ok', HOUR_IN_SECONDS );
 		add_option( 'perfda_rlx_other_plugin', 'kept' );
+		$template = array(
+			'subject' => 'Hi',
+			'body'    => '',
+		);
+		add_option( 'perfda_email_templates', array( 'owner' => $template ), '', false );
 		wp_schedule_event( time() + 3600, 'daily', 'perfda_retention' );
 	}
 

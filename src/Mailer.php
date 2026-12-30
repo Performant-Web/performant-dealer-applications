@@ -49,7 +49,7 @@ final class Mailer {
 			/* translators: 1: applicant name, 2: company. */
 			: sprintf( __( 'New dealer application: %1$s (from %2$s)', 'performant-dealer-applications' ), $name, $company );
 
-		$lines = array(
+		$lines   = array(
 			/* translators: %s: applicant name. */
 			sprintf( __( 'Name: %s', 'performant-dealer-applications' ), $name ),
 			/* translators: %s: company. */
@@ -64,7 +64,14 @@ final class Mailer {
 			/* translators: %s: link to the applications screen. */
 			sprintf( __( 'Review it: %s', 'performant-dealer-applications' ), admin_url( 'admin.php?page=perfda-applications&status=pending' ) ),
 		);
-		return self::send( (int) $application['id'], 'owner', Settings::owner_email(), $subject, implode( "\n", $lines ) );
+		$details = implode( "\n", $lines );
+		$saved   = EmailTemplates::saved( 'owner' );
+		if ( null !== $saved ) {
+			$subject = '' !== $saved['subject'] ? EmailTemplates::render( $saved['subject'], $application ) : $subject;
+			// The details and the review link are always added (F4).
+			$details = '' !== $saved['body'] ? EmailTemplates::render( $saved['body'], $application ) . "\n\n" . $details : $details;
+		}
+		return self::send( (int) $application['id'], 'owner', Settings::owner_email(), $subject, $details );
 	}
 
 	/**
@@ -91,12 +98,21 @@ final class Mailer {
 		$account = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : wp_login_url();
 		/* translators: %s: site name. */
 		$subject = sprintf( __( 'Your dealer application at %s is approved', 'performant-dealer-applications' ), $site );
-		$body    = self::greeting( $application ) . sprintf(
-			/* translators: 1: site name, 2: account page link. */
-			__( 'Your application for a trade account at %1$s is approved. You can log in at %2$s.', 'performant-dealer-applications' ),
-			$site,
-			$account
-		);
+		$saved   = EmailTemplates::saved( 'approved' );
+		if ( null !== $saved && '' !== $saved['subject'] ) {
+			$subject = EmailTemplates::render( $saved['subject'], $application );
+		}
+		if ( null !== $saved && '' !== $saved['body'] ) {
+			/* translators: %s: account page link. */
+			$body = EmailTemplates::render( $saved['body'], $application ) . "\n\n" . sprintf( __( 'You can log in at %s.', 'performant-dealer-applications' ), $account );
+		} else {
+			$body = self::greeting( $application ) . sprintf(
+				/* translators: 1: site name, 2: account page link. */
+				__( 'Your application for a trade account at %1$s is approved. You can log in at %2$s.', 'performant-dealer-applications' ),
+				$site,
+				$account
+			);
+		}
 		if ( $set_password ) {
 			$body .= ' ' . __( 'We have sent you a separate email to set your password.', 'performant-dealer-applications' );
 		}
@@ -126,17 +142,26 @@ final class Mailer {
 		$site = self::site_name();
 		/* translators: %s: site name. */
 		$subject = sprintf( __( 'Your dealer application at %s', 'performant-dealer-applications' ), $site );
-		$body    = self::greeting( $application ) . sprintf(
-			/* translators: %s: site name. */
-			__( 'Thank you for applying for a trade account at %s. We are not able to approve it.', 'performant-dealer-applications' ),
-			$site
-		);
+		$saved   = EmailTemplates::saved( 'declined' );
+		if ( null !== $saved && '' !== $saved['subject'] ) {
+			$subject = EmailTemplates::render( $saved['subject'], $application );
+		}
+		$custom = null !== $saved && '' !== $saved['body'];
+		$body   = $custom
+			? EmailTemplates::render( $saved['body'], $application )
+			: self::greeting( $application ) . sprintf(
+				/* translators: %s: site name. */
+				__( 'Thank you for applying for a trade account at %s. We are not able to approve it.', 'performant-dealer-applications' ),
+				$site
+			);
 		$note = self::text( $note );
 		if ( '' !== trim( $note ) ) {
 			$body .= "\n\n" . $note;
 		}
-		/* translators: %s: site name. */
-		$body .= "\n\n" . sprintf( __( "Kind regards,\n%s", 'performant-dealer-applications' ), $site );
+		if ( ! $custom ) {
+			/* translators: %s: site name. */
+			$body .= "\n\n" . sprintf( __( "Kind regards,\n%s", 'performant-dealer-applications' ), $site );
+		}
 		return self::send( (int) $application['id'], 'declined', (string) $application['email'], $subject, $body );
 	}
 
@@ -230,7 +255,7 @@ final class Mailer {
 	/**
 	 * The site name as plain text.
 	 */
-	private static function site_name(): string {
+	public static function site_name(): string {
 		return self::line( wp_specialchars_decode( (string) get_option( 'blogname' ), ENT_QUOTES ) );
 	}
 
@@ -239,7 +264,7 @@ final class Mailer {
 	 *
 	 * @param mixed $value A stored value.
 	 */
-	private static function line( $value ): string {
+	public static function line( $value ): string {
 		return trim( (string) preg_replace( '/[\r\n]+/', ' ', self::text( $value ) ) );
 	}
 
