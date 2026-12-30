@@ -16,6 +16,9 @@ final class CustomFields {
 	/** Option holding the definitions (autoload off). */
 	public const OPTION = 'perfda_custom_fields';
 
+	/** Prefix of the form's POST name and field key: x_<id>. */
+	public const PREFIX = 'x_';
+
 	/** Most fields the owner may define. */
 	public const MAX = 5;
 
@@ -47,6 +50,28 @@ final class CustomFields {
 			);
 		}
 		return array_slice( $fields, 0, self::MAX, true );
+	}
+
+	/**
+	 * Map cleaned form values to the answers to store, with the label as it is now.
+	 * Empty optional answers are left out.
+	 *
+	 * @param array<string,string> $values Cleaned values keyed by form field name (x_<id>).
+	 * @return array<string,array{label:string,value:string}>
+	 */
+	public static function answers( array $values ): array {
+		$answers = array();
+		foreach ( self::definitions() as $id => $field ) {
+			$value = $values[ self::PREFIX . $id ] ?? '';
+			if ( '' === $value ) {
+				continue;
+			}
+			$answers[ $id ] = array(
+				'label' => $field['label'],
+				'value' => $value,
+			);
+		}
+		return $answers;
 	}
 
 	/**

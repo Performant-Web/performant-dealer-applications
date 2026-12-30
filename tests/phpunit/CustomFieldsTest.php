@@ -9,7 +9,11 @@ namespace Performant\DealerApplications\Tests;
 
 use Performant\DealerApplications\Applications;
 use Performant\DealerApplications\CustomFields;
+use Performant\DealerApplications\EventLog;
+use Performant\DealerApplications\Form;
 use Performant\DealerApplications\Lifecycle;
+use Performant\DealerApplications\Settings;
+use Performant\DealerApplications\Submission;
 use WP_UnitTestCase;
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery -- tests read our own table.
@@ -145,5 +149,141 @@ class CustomFieldsTest extends WP_UnitTestCase {
 		$this->assertSame( array(), CustomFields::definitions() );
 		update_option( CustomFields::OPTION, array( 'f_abcd1234' => array( 'label' => 'Pets' ) ) );
 		$this->assertSame( array( 'f_abcd1234' => array( 'label' => 'Pets' ) ), CustomFields::sanitize( 'junk' ) );
+	}
+
+	public function tear_down(): void {
+		EventLog::flush(); // Mail log entries from the submissions must not leak into other tests.
+		delete_option( EventLog::OPTION );
+		parent::tear_down();
+	}
+
+	private function define_fields(): void {
+		update_option(
+			CustomFields::OPTION,
+			array(
+				'f_aaaa1111' => array(
+					'label'    => 'Trade <b>ref</b>',
+					'required' => true,
+				),
+				'f_bbbb2222' => array(
+					'label'     => 'Notes',
+					'multiline' => true,
+				),
+			)
+		);
+	}
+
+	/**
+	 * Submit the form and return the redirect location.
+	 *
+	 * @param array<string,string> $fields Overrides.
+	 */
+	private function submit( array $fields ): string {
+		static $n = 0;
+		++$n;
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.' . ( 20 + $n );
+		$ts                     = time() - 10;
+		$_POST                  = wp_slash(
+			array_merge(
+				array(
+					'name'          => 'Ann Dealer',
+					'email'         => "ann{$n}@example.com",
+					'perfda_return' => home_url( '/apply/' ),
+					'perfda_t'      => $ts . '.' . hash_hmac( 'sha256', "perfda|{$ts}", Settings::form_key() ),
+				),
+				$fields
+			)
+		);
+		add_filter(
+			'wp_redirect',
+			static function ( $location ) {
+				throw new \RuntimeException( $location ); // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+		);
+		try {
+			Submission::handle();
+		} catch ( \RuntimeException $e ) {
+			return $e->getMessage();
+		} finally {
+			remove_all_filters( 'wp_redirect' );
+			$_POST = array();
+		}
+		$this->fail( 'No redirect.' );
+	}
+
+	private function only_id(): int {
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i LIMIT 1', Lifecycle::table_name() ) );
+	}
+
+	private function count_rows(): int {
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', Lifecycle::table_name() ) );
+	}
+
+	/**
+	 * The stored result for a redirect location.
+	 *
+	 * @param string $location Redirect URL.
+	 * @return array<string,mixed>
+	 */
+	private function result( string $location ): array {
+		parse_str( (string) wp_parse_url( $location, PHP_URL_QUERY ), $q );
+		$data = get_transient( 'perfda_r_' . $q['perfda_r'] );
+		$this->assertIsArray( $data );
+		return $data;
+	}
+
+	public function test_form_shows_custom_fields_after_message_in_order_escaped(): void {
+		$plain = Form::render();
+		$this->define_fields();
+		$html = Form::render();
+		$this->assertNotSame( $plain, $html );
+		$this->assertSame( array( 'name', 'company', 'email', 'phone', 'message', 'x_f_aaaa1111', 'x_f_bbbb2222' ), array_keys( Form::fields() ) );
+		$this->assertLessThan( strpos( $html, 'perfda-x_f_aaaa1111' ), strpos( $html, 'perfda-message' ) );
+		$this->assertLessThan( strpos( $html, 'perfda-x_f_bbbb2222' ), strpos( $html, 'perfda-x_f_aaaa1111' ) );
+		$this->assertStringContainsString( 'Trade &lt;b&gt;ref&lt;/b&gt;', $html );
+		$this->assertStringNotContainsString( '<b>ref', $html );
+		$this->assertMatchesRegularExpression( '/<input type="text"[^>]*name="x_f_aaaa1111"[^>]*required/', $html );
+		$this->assertMatchesRegularExpression( '/<textarea[^>]*name="x_f_bbbb2222"/', $html );
+	}
+
+	public function test_required_field_empty_gives_error_stores_nothing_keeps_values(): void {
+		$this->define_fields();
+		$result = $this->result( $this->submit( array( 'x_f_bbbb2222' => 'typed' ) ) );
+		$this->assertSame( 'This field is required.', $result['errors']['x_f_aaaa1111'] );
+		$this->assertSame( 'typed', $result['values']['x_f_bbbb2222'] );
+		$this->assertSame( 'Ann Dealer', $result['values']['name'] );
+		$this->assertSame( 0, $this->count_rows() );
+	}
+
+	public function test_answer_over_1000_characters_gives_error_stores_nothing(): void {
+		$this->define_fields();
+		$result = $this->result( $this->submit( array( 'x_f_aaaa1111' => str_repeat( 'é', 1001 ) ) ) );
+		$this->assertSame( 'Keep this under 1,000 characters.', $result['errors']['x_f_aaaa1111'] );
+		$this->assertSame( 0, $this->count_rows() );
+	}
+
+	public function test_valid_post_stores_answers_and_leaves_out_empty_optional(): void {
+		$this->define_fields();
+		$this->submit( array( 'x_f_aaaa1111' => 'R-1' ) );
+		$row = Applications::get( $this->only_id() );
+		$this->assertSame(
+			array(
+				'f_aaaa1111' => array(
+					'label' => 'Trade <b>ref</b>',
+					'value' => 'R-1',
+				),
+			),
+			$row['extra']
+		);
+	}
+
+	public function test_renaming_a_field_keeps_the_stored_label(): void {
+		$this->define_fields();
+		$this->submit( array( 'x_f_aaaa1111' => 'R-1' ) );
+		update_option( CustomFields::OPTION, array( 'f_aaaa1111' => array( 'label' => 'Renamed' ) ) );
+		$row = Applications::get( $this->only_id() );
+		$this->assertSame( 'Trade <b>ref</b>', $row['extra']['f_aaaa1111']['label'] );
 	}
 }
