@@ -10,6 +10,7 @@ namespace Performant\DealerApplications\Tests;
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- tests seed and count our own table.
 
 use Performant\DealerApplications\Applications;
+use Performant\DealerApplications\CustomFields;
 use Performant\DealerApplications\Lifecycle;
 use Performant\DealerApplications\Privacy;
 use Performant\DealerApplications\Settings;
@@ -222,6 +223,19 @@ class PrivacyTest extends WP_UnitTestCase {
 		}
 		Settings::set_retention_days( 90 );
 		$this->assertStringContainsString( 'Declined applications are deleted after 90 days.', Privacy::policy_text() );
+	}
+
+	public function test_policy_text_names_extra_answers_only_when_fields_are_defined(): void {
+		$without = Privacy::policy_text();
+		$this->assertStringContainsString( 'phone number and message, with the date', $without );
+		$this->assertStringNotContainsString( 'extra questions', $without );
+
+		update_option( CustomFields::OPTION, array( 'f_abcd1234' => array( 'label' => 'VAT' ) ) );
+		$with = Privacy::policy_text();
+		delete_option( CustomFields::OPTION );
+
+		$this->assertStringContainsString( 'When you apply for a trade account, we store your name, company, email address, phone number, message and your answers to our extra questions, with the date and our decision, so that we can review your application.', $with );
+		$this->assertSame( $without, Privacy::policy_text() );
 	}
 
 	public function test_policy_text_with_retention_zero_says_kept_until_deleted(): void {

@@ -12,6 +12,7 @@ use Performant\DealerApplications\CustomFields;
 use Performant\DealerApplications\EventLog;
 use Performant\DealerApplications\Form;
 use Performant\DealerApplications\Lifecycle;
+use Performant\DealerApplications\Privacy;
 use Performant\DealerApplications\Settings;
 use Performant\DealerApplications\Submission;
 use WP_UnitTestCase;
@@ -338,5 +339,80 @@ class CustomFieldsTest extends WP_UnitTestCase {
 		remove_filter( 'query', $count );
 		$this->assertLessThanOrEqual( 5, $ours );
 		$this->assertStringContainsString( '<strong>VAT:</strong> GB1', $html );
+	}
+	/**
+	 * Store an application with answers.
+	 *
+	 * @param string               $email   Email.
+	 * @param array<string,string> $answers Label => value.
+	 */
+	private function application_with( string $email, array $answers ): int {
+		$extra = array();
+		$n     = 0;
+		foreach ( $answers as $label => $value ) {
+			$extra[ 'f_aaaaaaa' . ( ++$n ) ] = array(
+				'label' => $label,
+				'value' => $value,
+			);
+		}
+		return Applications::insert(
+			array(
+				'name'    => 'Ann',
+				'email'   => $email,
+				'message' => 'Hello',
+				'extra'   => $extra,
+			)
+		);
+	}
+
+	public function test_export_lists_each_answer_under_its_saved_label_after_the_message_and_none_of_another_email(): void {
+		$this->application_with( 'ann@example.com', array( 'VAT' => 'GB1', 'Website' => 'a.example' ) );
+		$this->application_with( 'ann@example.com', array( 'VAT' => 'GB2' ) );
+		$this->application_with( 'bob@example.com', array( 'VAT' => 'BOB-VAT', 'Secret' => 'bob only' ) );
+
+		$items = Privacy::export( 'ann@example.com' )['data'];
+
+		$this->assertCount( 2, $items );
+		$names = array_column( $items[0]['data'], 'name' );
+		$this->assertSame( array( 'Message', 'VAT', 'Website' ), array_slice( $names, array_search( 'Message', $names, true ), 3 ) );
+		$this->assertSame( 'GB1', array_column( $items[0]['data'], 'value', 'name' )['VAT'] );
+		$this->assertSame( 'a.example', array_column( $items[0]['data'], 'value', 'name' )['Website'] );
+		$this->assertSame( 'GB2', array_column( $items[1]['data'], 'value', 'name' )['VAT'] );
+		$this->assertArrayNotHasKey( 'Website', array_column( $items[1]['data'], 'value', 'name' ) );
+		$exported = wp_json_encode( $items );
+		$this->assertStringNotContainsString( 'BOB-VAT', $exported );
+		$this->assertStringNotContainsString( 'bob only', $exported );
+		$this->assertStringNotContainsString( 'Secret', $exported );
+	}
+
+	public function test_export_keeps_the_label_a_renamed_field_was_saved_with_and_leaves_out_empty_answers(): void {
+		$this->define_fields();
+		$this->submit( array( 'x_f_aaaa1111' => 'R-1', 'email' => 'ann@example.com' ) );
+		update_option( CustomFields::OPTION, array( 'f_aaaa1111' => array( 'label' => 'Renamed' ) ) );
+
+		$data = array_column( Privacy::export( 'ann@example.com' )['data'][0]['data'], 'value', 'name' );
+
+		$this->assertSame( 'R-1', $data['Trade <b>ref</b>'] );
+		$this->assertArrayNotHasKey( 'Renamed', $data );
+		$this->assertArrayNotHasKey( 'Notes', $data );
+	}
+
+	public function test_erasing_an_email_deletes_its_rows_with_their_answers_and_keeps_the_user(): void {
+		global $wpdb;
+		$user = self::factory()->user->create( array( 'user_email' => 'ann@example.com' ) );
+		$this->application_with( 'ann@example.com', array( 'VAT' => 'GB1' ) );
+		$this->application_with( 'ann@example.com', array( 'VAT' => 'GB2' ) );
+		$this->application_with( 'bob@example.com', array( 'VAT' => 'BOB-VAT' ) );
+
+		$result = Privacy::erase( 'ann@example.com' );
+
+		$this->assertTrue( $result['items_removed'] );
+		$this->assertSame( array( '2 dealer applications deleted.' ), $result['messages'] );
+		$table = Lifecycle::table_name();
+		$this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE email = %s', $table, 'ann@example.com' ) ) );
+		$this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE extra LIKE %s OR extra LIKE %s', $table, '%GB1%', '%GB2%' ) ) );
+		$this->assertSame( '1', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE extra LIKE %s', $table, '%BOB-VAT%' ) ) );
+		$this->assertInstanceOf( \WP_User::class, get_user_by( 'id', $user ) );
+		$this->assertSame( 'ann@example.com', get_user_by( 'id', $user )->user_email );
 	}
 }
