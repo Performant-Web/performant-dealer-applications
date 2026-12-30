@@ -16,7 +16,7 @@ final class Lifecycle {
 	/**
 	 * Schema version this code expects; each step up to it is a migrate_<n>() method.
 	 */
-	public const DB_VERSION = 1;
+	public const DB_VERSION = 2;
 
 	/**
 	 * Option holding the schema version. Autoloaded: one small integer, so admin_init costs no query.
@@ -191,6 +191,7 @@ final class Lifecycle {
 	private static function run_step( int $version ): bool {
 		return match ( $version ) {
 			1       => self::migrate_1(),
+			2       => self::migrate_2(),
 			default => false,
 		};
 	}
@@ -215,6 +216,29 @@ final class Lifecycle {
 	}
 
 	/**
+	 * Version 2 (0.3): the nullable extra column for owner-defined answers (F9). dbDelta adds it to
+	 * an existing table; no row changes.
+	 *
+	 * @return bool Whether the column exists afterwards.
+	 */
+	private static function migrate_2(): bool {
+		self::create_table();
+		return self::extra_column_exists();
+	}
+
+	/**
+	 * Whether the extra column exists on the current site's table. One query, run once per upgrade.
+	 */
+	private static function extra_column_exists(): bool {
+		global $wpdb;
+		$suppress = $wpdb->suppress_errors();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- a schema check; nothing to cache.
+		$found = $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', self::table_name(), 'extra' ) );
+		$wpdb->suppress_errors( $suppress );
+		return null !== $found;
+	}
+
+	/**
 	 * Create or update the applications table (SPEC §9). Times are UTC.
 	 */
 	private static function create_table(): void {
@@ -235,6 +259,7 @@ final class Lifecycle {
 				decided_at datetime NULL DEFAULT NULL,
 				user_id bigint(20) unsigned NULL DEFAULT NULL,
 				mail_status varchar(20) NOT NULL DEFAULT '',
+				extra longtext NULL DEFAULT NULL,
 				PRIMARY KEY  (id),
 				KEY status (status),
 				KEY email (email),

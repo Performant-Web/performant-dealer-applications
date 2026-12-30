@@ -40,7 +40,8 @@ final class Applications {
 	/**
 	 * Store a new pending application.
 	 *
-	 * @param array<string,mixed> $fields name, company, email, phone, message.
+	 * @param array<string,mixed> $fields name, company, email, phone, message, and optionally extra:
+	 *                                    array<string,array{label:string,value:string}> of owner-defined answers.
 	 * @return int The new id, or 0 on failure.
 	 */
 	public static function insert( array $fields ): int {
@@ -52,6 +53,11 @@ final class Applications {
 		);
 		foreach ( array( 'name', 'company', 'email', 'phone', 'message' ) as $key ) {
 			$row[ $key ] = isset( $fields[ $key ] ) ? (string) $fields[ $key ] : '';
+		}
+		// Left out when empty, so a site whose migration has not run yet still stores the basics.
+		$answers = self::encode_answers( $fields['extra'] ?? array() );
+		if ( null !== $answers ) {
+			$row['extra'] = $answers;
 		}
 		$wpdb->suppress_errors( true );
 		$done = $wpdb->insert( Lifecycle::table_name(), $row );
@@ -370,7 +376,28 @@ final class Applications {
 	}
 
 	/**
-	 * Give id and user_id their integer types.
+	 * The answers as the JSON stored in the extra column, or null when there are none.
+	 *
+	 * @param mixed $answers array<string,array{label:string,value:string}>.
+	 * @return string|null
+	 */
+	private static function encode_answers( $answers ): ?string {
+		if ( ! is_array( $answers ) || array() === $answers ) {
+			return null;
+		}
+		$clean = array();
+		foreach ( $answers as $key => $answer ) {
+			$clean[ (string) $key ] = array(
+				'label' => (string) ( $answer['label'] ?? '' ),
+				'value' => (string) ( $answer['value'] ?? '' ),
+			);
+		}
+		$json = wp_json_encode( $clean );
+		return false === $json ? null : $json;
+	}
+
+	/**
+	 * Give id and user_id their integer types, and decode the answers.
 	 *
 	 * @param array<string,mixed> $row A database row.
 	 * @return array<string,mixed>
@@ -378,6 +405,21 @@ final class Applications {
 	private static function cast( array $row ): array {
 		$row['id']      = (int) $row['id'];
 		$row['user_id'] = null === $row['user_id'] ? null : (int) $row['user_id'];
+		$row['extra']   = self::decode_answers( $row['extra'] ?? null );
 		return $row;
+	}
+
+	/**
+	 * The answers from their stored JSON; an empty array for none, or for JSON that does not decode.
+	 *
+	 * @param mixed $json The column's value.
+	 * @return array<string,array{label:string,value:string}>
+	 */
+	private static function decode_answers( $json ): array {
+		if ( ! is_string( $json ) || '' === $json ) {
+			return array();
+		}
+		$decoded = json_decode( $json, true );
+		return is_array( $decoded ) ? $decoded : array();
 	}
 }

@@ -191,6 +191,23 @@ class ApplicationsTest extends WP_UnitTestCase {
 		$this->assertSame( 2, get_num_queries() - $before );
 	}
 
+	public function test_insert_without_answers_stores_null_and_reads_as_empty(): void {
+		global $wpdb;
+		$id = $this->make();
+
+		$this->assertNull( $wpdb->get_var( $wpdb->prepare( 'SELECT extra FROM %i WHERE id = %d', Lifecycle::table_name(), $id ) ) );
+		$this->assertSame( array(), Applications::get( $id )['extra'] );
+	}
+
+	public function test_invalid_json_in_extra_reads_as_empty_without_warnings(): void {
+		global $wpdb;
+		$id = $this->make();
+		$wpdb->update( Lifecycle::table_name(), array( 'extra' => '{not json' ), array( 'id' => $id ) );
+
+		$this->assertSame( array(), Applications::get( $id )['extra'] );
+		$this->assertSame( array(), Applications::find_by_email( 'ann@example.com' )[0]['extra'] );
+	}
+
 	public function test_missing_table_gives_empty_values_without_warnings(): void {
 		global $wpdb;
 		$wpdb->query( $wpdb->prepare( 'DROP TEMPORARY TABLE IF EXISTS %i', Lifecycle::table_name() ) );
