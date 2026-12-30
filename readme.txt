@@ -1,4 +1,5 @@
 === Performant Dealer Applications ===
+Contributors: performantweb
 Tags: wholesale, b2b, dealer, application form, user approval
 Requires at least: 6.8
 Tested up to: 7.2
