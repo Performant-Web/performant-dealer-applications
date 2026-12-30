@@ -16,6 +16,7 @@ use Performant\DealerApplications\EventLog;
 use Performant\DealerApplications\Lifecycle;
 use Performant\DealerApplications\Mailer;
 use Performant\DealerApplications\Settings;
+use Performant\DealerApplications\Admin\SettingsScreen;
 use WP_UnitTestCase;
 
 /**
@@ -218,5 +219,68 @@ class EmailTemplatesTest extends WP_UnitTestCase {
 		$id = $this->application();
 		$this->assertTrue( Mailer::resend( $id ) );
 		$this->assertSame( 'Again Ann Lee', $this->mails[0]['subject'] );
+	}
+
+	/**
+	 * Run the reset handler as a role; returns 'die:<code>' or the redirect URL.
+	 *
+	 * @param string $role  Role of the current user.
+	 * @param string $kind  Kind to reset.
+	 * @param bool   $nonce Whether to send a valid nonce.
+	 */
+	private function reset( string $role, string $kind, bool $nonce = true ): string {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+		$_REQUEST = array( 'kind' => $kind );
+		if ( $nonce ) {
+			$_REQUEST['_wpnonce'] = wp_create_nonce( 'perfda_reset_email_' . $kind );
+		}
+		add_filter(
+			'wp_redirect',
+			static function ( $location ) {
+				throw new \RuntimeException( $location ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- test double.
+			}
+		);
+		add_filter(
+			'wp_die_handler',
+			static fn() => static function ( $message, $title, $args ) {
+				throw new \RuntimeException( 'die:' . (int) ( $args['response'] ?? 0 ) );
+			}
+		);
+		try {
+			SettingsScreen::handle_reset();
+		} catch ( \RuntimeException $e ) {
+			return $e->getMessage();
+		} finally {
+			$_REQUEST = array();
+		}
+		return '';
+	}
+
+	public function test_reset_removes_only_that_kind_and_redirects(): void {
+		update_option(
+			EmailTemplates::OPTION,
+			array(
+				'approved' => array(
+					'subject' => 'A',
+					'body'    => 'B',
+				),
+				'owner'    => array(
+					'subject' => 'C',
+					'body'    => 'D',
+				),
+			)
+		);
+		$out = $this->reset( 'administrator', 'approved' );
+		$this->assertStringContainsString( 'perfda_reset=approved', $out );
+		$this->assertNull( EmailTemplates::saved( 'approved' ) );
+		$this->assertNotNull( EmailTemplates::saved( 'owner' ) );
+	}
+
+	public function test_reset_is_refused_without_nonce_or_capability_and_unknown_kind_is_400(): void {
+		$this->save( 'approved', 'A', 'B' );
+		$this->assertSame( 'die:403', $this->reset( 'administrator', 'approved', false ) );
+		$this->assertSame( 'die:403', $this->reset( 'shop_manager', 'approved' ) );
+		$this->assertNotNull( EmailTemplates::saved( 'approved' ) );
+		$this->assertSame( 'die:400', $this->reset( 'administrator', 'bogus' ) );
 	}
 }

@@ -9,6 +9,7 @@
 namespace Performant\DealerApplications\Admin;
 
 use Performant\DealerApplications\Diagnostics;
+use Performant\DealerApplications\EmailTemplates;
 use Performant\DealerApplications\Roles;
 use Performant\DealerApplications\Settings;
 
@@ -21,11 +22,16 @@ final class SettingsScreen {
 	/** The option group the form posts; options.php only accepts options registered under it. */
 	public const GROUP = 'perfda_settings';
 
+	/** The admin-post action that resets one email to its built-in text. */
+	public const RESET_ACTION = 'perfda_reset_email';
+
 	/**
 	 * Hook the option registration. Called only in the admin, before options.php handles a save.
 	 */
 	public static function register(): void {
 		add_action( 'admin_init', array( self::class, 'register_settings' ) );
+		add_action( 'admin_post_' . self::RESET_ACTION, array( self::class, 'handle_reset' ) );
+		add_filter( 'pre_update_option_' . EmailTemplates::OPTION, array( self::class, 'keep_templates_off_autoload' ) );
 	}
 
 	/**
@@ -49,6 +55,60 @@ final class SettingsScreen {
 				)
 			);
 		}
+		register_setting(
+			self::GROUP,
+			EmailTemplates::OPTION,
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( EmailTemplates::class, 'sanitize' ),
+				'show_in_rest'      => false,
+			)
+		);
+	}
+
+	/**
+	 * On the first save, create the templates option with autoload off, as the other options are. It
+	 * stores the value itself; update_option()'s own add then finds it there and changes nothing.
+	 *
+	 * @param mixed $value The sanitised value about to be saved.
+	 * @return mixed The same value.
+	 */
+	public static function keep_templates_off_autoload( $value ) {
+		add_option( EmailTemplates::OPTION, $value, '', false );
+		return $value;
+	}
+
+	/**
+	 * Remove one kind from the saved templates, then go back to the Settings tab.
+	 */
+	public static function handle_reset(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- verified below, per kind.
+		$kind  = isset( $_REQUEST['kind'] ) ? sanitize_key( wp_unslash( (string) $_REQUEST['kind'] ) ) : '';
+		$nonce = isset( $_REQUEST['_wpnonce'] ) ? sanitize_text_field( wp_unslash( (string) $_REQUEST['_wpnonce'] ) ) : '';
+		// phpcs:enable
+		if ( ! current_user_can( 'manage_options' ) || ! wp_verify_nonce( $nonce, self::RESET_ACTION . '_' . $kind ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-dealer-applications' ), '', array( 'response' => 403 ) );
+		}
+		if ( ! in_array( $kind, EmailTemplates::KINDS, true ) ) {
+			wp_die( esc_html__( 'Unknown email.', 'performant-dealer-applications' ), '', array( 'response' => 400 ) );
+		}
+		$all = get_option( EmailTemplates::OPTION, array() );
+		if ( is_array( $all ) && isset( $all[ $kind ] ) ) {
+			unset( $all[ $kind ] );
+			update_option( EmailTemplates::OPTION, $all );
+		}
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'         => ApplicationsScreen::SLUG,
+					'tab'          => 'settings',
+					'perfda_reset' => $kind,
+				),
+				admin_url( 'admin.php' )
+			),
+			303
+		);
+		exit;
 	}
 
 	/**
@@ -56,6 +116,10 @@ final class SettingsScreen {
 	 */
 	public static function render(): void {
 		settings_errors();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only chooses whether to print a notice.
+		if ( isset( $_GET['perfda_reset'] ) && in_array( sanitize_key( wp_unslash( (string) $_GET['perfda_reset'] ) ), EmailTemplates::KINDS, true ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Email reset to the default.', 'performant-dealer-applications' ) . '</p></div>';
+		}
 		echo '<form method="post" action="options.php">';
 		settings_fields( self::GROUP );
 		echo '<table class="form-table" role="presentation">';
@@ -64,9 +128,83 @@ final class SettingsScreen {
 		self::retention_row();
 		self::keep_data_row();
 		echo '</table>';
+		echo '<h2>' . esc_html__( 'Emails', 'performant-dealer-applications' ) . '</h2><table class="form-table" role="presentation">';
+		foreach ( self::email_kinds() as $kind => $meta ) {
+			self::email_row( $kind, $meta[0], $meta[1] );
+		}
+		echo '</table>';
 		submit_button();
 		echo '</form>';
 		Diagnostics::render_box();
+	}
+
+	/**
+	 * The three emails: label and what is always added below the owner's text.
+	 *
+	 * @return array<string,array{0:string,1:string}>
+	 */
+	private static function email_kinds(): array {
+		return array(
+			'owner'    => array(
+				__( 'Email to you about a new application', 'performant-dealer-applications' ),
+				__( "The applicant's details and a link to review it are added below.", 'performant-dealer-applications' ),
+			),
+			'approved' => array(
+				__( 'Approval email', 'performant-dealer-applications' ),
+				__( 'The login link, and for a new account the set-password note, are added below.', 'performant-dealer-applications' ),
+			),
+			'declined' => array(
+				__( 'Decline email', 'performant-dealer-applications' ),
+				__( 'Your note to the applicant, if you type one, is added below.', 'performant-dealer-applications' ),
+			),
+		);
+	}
+
+	/**
+	 * Subject, body and Reset link of one email, prefilled with the saved text or the built-in text.
+	 *
+	 * @param string $kind  owner, approved or declined.
+	 * @param string $label Row label.
+	 * @param string $added What is always added after the template.
+	 */
+	private static function email_row( string $kind, string $label, string $added ): void {
+		$defaults = EmailTemplates::defaults( $kind );
+		$saved    = EmailTemplates::saved( $kind ) ?? array(
+			'subject' => '',
+			'body'    => '',
+		);
+		$subject  = '' !== $saved['subject'] ? $saved['subject'] : $defaults['subject'];
+		$body     = '' !== $saved['body'] ? $saved['body'] : $defaults['body'];
+		$name     = EmailTemplates::OPTION . '[' . $kind . ']';
+		$reset    = wp_nonce_url(
+			add_query_arg(
+				array(
+					'action' => self::RESET_ACTION,
+					'kind'   => $kind,
+				),
+				admin_url( 'admin-post.php' )
+			),
+			self::RESET_ACTION . '_' . $kind
+		);
+
+		$control  = sprintf(
+			'<p><label for="perfda_%1$s_subject">%2$s</label><br /><input type="text" class="regular-text" id="perfda_%1$s_subject" name="%3$s[subject]" value="%4$s" maxlength="%5$d" /></p>',
+			esc_attr( $kind ),
+			esc_html__( 'Subject', 'performant-dealer-applications' ),
+			esc_attr( $name ),
+			esc_attr( $subject ),
+			EmailTemplates::MAX_SUBJECT
+		);
+		$control .= sprintf(
+			'<p><label for="perfda_%1$s_body">%2$s</label><br /><textarea class="large-text" rows="8" id="perfda_%1$s_body" name="%3$s[body]">%4$s</textarea></p>',
+			esc_attr( $kind ),
+			esc_html__( 'Message', 'performant-dealer-applications' ),
+			esc_attr( $name ),
+			esc_textarea( $body )
+		);
+		$control .= '<p class="description">' . esc_html__( 'Placeholders: {name}, {company}, {site}.', 'performant-dealer-applications' ) . ' ' . esc_html( $added ) . '</p>';
+		$control .= '<p><a href="' . esc_url( $reset ) . '">' . esc_html__( 'Reset to default', 'performant-dealer-applications' ) . '</a></p>';
+		self::row( '', $label, $control, '' );
 	}
 
 	/**

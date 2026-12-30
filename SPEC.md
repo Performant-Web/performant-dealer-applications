@@ -168,10 +168,10 @@ Words used below: an *application* is one stored row, with status `pending`, `ap
    - [ ] Given F7, then the exporter includes the answers and the eraser deletes them with the row.
    - [ ] Given a field is removed or renamed, then stored answers keep the label they were saved with.
 10. **F10 Customizable emails (v0.3):** the owner edits the three emails on the Settings tab.
-   - [ ] Given Settings, then each of the owner, approval and decline emails has a subject and a plain-text body, with the placeholders `{name}`, `{company}` and `{site}`, and a "Reset to default" link that restores the built-in text.
-   - [ ] Given a saved template, when an email is sent, then the placeholders are replaced with the application's values, newlines are removed from the subject, and the existing filters still run on the result.
-   - [ ] Given an unknown placeholder or an empty body, then the unknown placeholder is left as typed and an empty body falls back to the default.
-   - [ ] Given the applicant's name contains placeholder-like text, then it is not expanded a second time, and one applicant's data never reaches another's email (§6 4).
+   - [x] Given Settings, then each of the owner, approval and decline emails has a subject and a plain-text body, with the placeholders `{name}`, `{company}` and `{site}`, and a "Reset to default" link that restores the built-in text.
+   - [x] Given a saved template, when an email is sent, then the placeholders are replaced with the application's values, newlines are removed from the subject, and the existing filters still run on the result.
+   - [x] Given an unknown placeholder or an empty body, then the unknown placeholder is left as typed and an empty body falls back to the default.
+   - [x] Given the applicant's name contains placeholder-like text, then it is not expanded a second time, and one applicant's data never reaches another's email (§6 4).
 11. **F11 CSV export (v0.3):** the owner downloads the applications list as a file. Import is not offered.
    - [ ] Given a user with `manage_woocommerce`, when they choose Export on the list with a status filter, then they download a CSV of the applications in that status (all if none), by `admin-post.php` with a nonce; a user without the capability, or a request without a nonce, is refused.
    - [ ] Given a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, then it is written with a leading apostrophe so a spreadsheet does not run it as a formula.

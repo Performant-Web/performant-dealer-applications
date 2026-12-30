@@ -198,4 +198,62 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'No role can be given to dealers. Add a role without admin rights, for example with a role editor, or tick Customer.', $html );
 		$this->assertStringNotContainsString( 'name="perfda_trade_roles[]"', $html );
 	}
+
+	public function test_the_tab_shows_each_email_prefilled_with_the_defaults() {
+		$this->as_admin();
+		$html = $this->render_settings_tab();
+		foreach ( \Performant\DealerApplications\EmailTemplates::KINDS as $kind ) {
+			$defaults = \Performant\DealerApplications\EmailTemplates::defaults( $kind );
+			$this->assertStringContainsString( 'name="perfda_email_templates[' . $kind . '][subject]"', $html );
+			$this->assertStringContainsString( 'name="perfda_email_templates[' . $kind . '][body]"', $html );
+			$this->assertStringContainsString( esc_attr( $defaults['subject'] ), $html );
+			$this->assertStringContainsString( 'action=perfda_reset_email&#038;kind=' . $kind, $html );
+		}
+		$this->assertStringContainsString( 'Placeholders: {name}, {company}, {site}.', $html );
+		$this->assertStringContainsString( 'are added below.', $html );
+	}
+
+	public function test_saved_text_is_shown_and_escaped() {
+		$this->as_admin();
+		SettingsScreen::register();
+		update_option(
+			'perfda_email_templates',
+			array(
+				'approved' => array(
+					'subject' => '"><script>alert(1)</script>',
+					'body'    => 'Saved body {name}',
+				),
+			)
+		);
+		$html = $this->render_settings_tab();
+		$this->assertStringContainsString( 'Saved body {name}', $html );
+		$this->assertStringNotContainsString( '<script>alert(1)', $html );
+	}
+
+	public function test_email_templates_are_registered_not_in_rest_and_saved_with_autoload_off() {
+		global $wpdb;
+		SettingsScreen::register();
+		$registered = get_registered_settings();
+		$this->assertArrayHasKey( 'perfda_email_templates', $registered );
+		$this->assertSame( SettingsScreen::GROUP, $registered['perfda_email_templates']['group'] );
+		$this->assertFalse( $registered['perfda_email_templates']['show_in_rest'] );
+
+		delete_option( 'perfda_email_templates' );
+		update_option(
+			'perfda_email_templates',
+			array(
+				'owner' => array(
+					'subject' => 'Hi {name}',
+					'body'    => '',
+				),
+			)
+		);
+		$autoload = $wpdb->get_var( "SELECT autoload FROM {$wpdb->options} WHERE option_name = 'perfda_email_templates'" );
+		$this->assertContains( $autoload, array( 'no', 'off', 'auto-off' ) );
+	}
+
+	private function as_admin(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_get_current_user()->add_cap( 'manage_woocommerce' );
+	}
 }
