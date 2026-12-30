@@ -7,7 +7,7 @@
 
 namespace Performant\DealerApplications\Tests;
 
-// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.Security -- tests seed our own table and fake requests.
+// phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.Security -- tests seed our own table and fake requests.
 
 use Performant\DealerApplications\Applications;
 use Performant\DealerApplications\Approval;
@@ -117,6 +117,28 @@ class MailerTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Review it: ' . admin_url( 'admin.php?page=perfda-applications&status=pending' ), $mail['message'] );
 		$this->assertContains( 'Content-Type: text/plain; charset=UTF-8', (array) $mail['headers'] );
 		$this->assertSame( 'sent', Applications::get( $id )['mail_status'] );
+	}
+
+	private function answers( string $label, string $value ): array {
+		return array( 'f_aaaaaaaa' => array( 'label' => $label, 'value' => $value ) );
+	}
+
+	public function test_owner_email_lists_only_its_own_answers_after_the_message(): void {
+		$one = $this->application( array( 'extra' => $this->answers( "VAT\nnumber", '<b>GB123</b>' ), 'email' => 'a@example.com' ) );
+		$two = $this->application( array( 'extra' => $this->answers( 'Website', 'two.example' ), 'email' => 'b@example.com' ) );
+		do_action( 'perfda_application_created', $one );
+		do_action( 'perfda_application_created', $two );
+
+		$this->assertStringContainsString( "In two shops.\nVAT number: GB123\n\nReview it:", $this->mails[0]['message'] );
+		$this->assertStringNotContainsString( 'Website', $this->mails[0]['message'] );
+		$this->assertStringContainsString( "Website: two.example\n\nReview it:", $this->mails[1]['message'] );
+		$this->assertStringNotContainsString( 'GB123', $this->mails[1]['message'] );
+	}
+
+	public function test_owner_email_lists_answers_with_a_saved_template(): void {
+		update_option( 'perfda_email_templates', array( 'owner' => array( 'subject' => '', 'body' => 'Hi.' ) ), false );
+		do_action( 'perfda_application_created', $this->application( array( 'extra' => $this->answers( 'Website', 'x.example' ) ) ) );
+		$this->assertStringContainsString( "\nWebsite: x.example\n\nReview it:", $this->mails[0]['message'] );
 	}
 
 	public function test_no_company_leaves_the_brackets_out(): void {

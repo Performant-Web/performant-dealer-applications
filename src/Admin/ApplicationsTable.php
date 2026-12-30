@@ -224,10 +224,32 @@ final class ApplicationsTable extends \WP_List_Table {
 	protected function column_message( $item ): string {
 		$message = (string) $item['message'];
 		if ( mb_strlen( $message ) <= 200 ) {
-			return nl2br( esc_html( $message ) );
+			$html = nl2br( esc_html( $message ) );
+		} else {
+			$html = '<details><summary>' . esc_html( mb_substr( $message, 0, 200 ) ) . '…</summary>'
+				. nl2br( esc_html( $message ) ) . '</details>';
 		}
-		return '<details><summary>' . esc_html( mb_substr( $message, 0, 200 ) ) . '…</summary>'
-			. nl2br( esc_html( $message ) ) . '</details>';
+		return $html . $this->answers( $item['extra'] ?? null );
+	}
+
+	/**
+	 * One "Label: answer" line per stored extra answer (F9), both parts escaped.
+	 *
+	 * @param mixed $extra The row's decoded answers, or null.
+	 */
+	private function answers( $extra ): string {
+		if ( ! is_array( $extra ) || array() === $extra ) {
+			return '';
+		}
+		$html = '';
+		foreach ( $extra as $answer ) {
+			if ( ! is_array( $answer ) ) {
+				continue;
+			}
+			$html .= '<div class="perfda-answer"><strong>' . esc_html( (string) ( $answer['label'] ?? '' ) ) . ':</strong> '
+				. nl2br( esc_html( (string) ( $answer['value'] ?? '' ) ) ) . '</div>';
+		}
+		return $html;
 	}
 
 	/**
