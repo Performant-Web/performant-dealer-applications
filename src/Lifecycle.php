@@ -44,6 +44,7 @@ final class Lifecycle {
 		'perfda_trade_roles',
 		'perfda_keep_data',
 		'perfda_log',
+		'perfda_email_templates',
 	);
 
 	/**
