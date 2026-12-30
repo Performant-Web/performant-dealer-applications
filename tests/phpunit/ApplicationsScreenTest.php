@@ -254,6 +254,77 @@ class ApplicationsScreenTest extends WP_UnitTestCase {
 		$this->assertSame( $ids, $this->ids() );
 	}
 
+	/**
+	 * A refused bulk decline must return 403, decline nothing, send no email and fire no decline hook.
+	 *
+	 * @param array<string,string> $post Extra $_POST keys.
+	 * @param int[]                $ids  Ids that must stay pending.
+	 */
+	private function assert_bulk_decline_refused( array $post, array $ids ): void {
+		$mails = 0;
+		$count = static function () use ( &$mails ) {
+			++$mails;
+			return true;
+		};
+		$hook  = 'perfda_after_decline';
+		$fired = did_action( $hook );
+		add_filter( 'pre_wp_mail', $count );
+		try {
+			$out = $this->bulk( $post );
+		} finally {
+			remove_filter( 'pre_wp_mail', $count );
+		}
+		$this->assertSame( 'die:403', $out );
+		$this->assertSame( $fired, did_action( $hook ) );
+		$this->assertSame( 0, $mails );
+		foreach ( $ids as $id ) {
+			$row = Applications::get( $id );
+			$this->assertSame( 'pending', $row['status'] );
+			$this->assertNull( $row['decided_at'] );
+		}
+	}
+
+	public function test_bulk_decline_without_nonce_is_refused(): void {
+		$this->seed( 2 );
+		$ids = $this->ids();
+		$this->as_role( 'shop_manager' );
+		$this->assert_bulk_decline_refused(
+			array(
+				'action' => 'decline',
+				'ids'    => array_map( 'strval', $ids ),
+			),
+			$ids
+		);
+	}
+
+	public function test_bulk_decline_by_subscriber_is_refused(): void {
+		$this->seed( 2 );
+		$ids = $this->ids();
+		$this->as_role( 'subscriber' );
+		$this->assert_bulk_decline_refused(
+			array(
+				'action'   => 'decline',
+				'ids'      => array_map( 'strval', $ids ),
+				'_wpnonce' => wp_create_nonce( 'bulk-applications' ),
+			),
+			$ids
+		);
+	}
+
+	public function test_bulk_decline_from_bottom_selector_without_nonce_is_refused(): void {
+		$this->seed( 2 );
+		$ids = $this->ids();
+		$this->as_role( 'shop_manager' );
+		$this->assert_bulk_decline_refused(
+			array(
+				'action'  => '-1',
+				'action2' => 'decline',
+				'ids'     => array_map( 'strval', $ids ),
+			),
+			$ids
+		);
+	}
+
 	public function test_bulk_unknown_action_does_nothing(): void {
 		$this->seed( 2 );
 		$ids = $this->ids();
