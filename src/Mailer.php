@@ -49,7 +49,7 @@ final class Mailer {
 			/* translators: 1: applicant name, 2: company. */
 			: sprintf( __( 'New dealer application: %1$s (from %2$s)', 'performant-dealer-applications' ), $name, $company );
 
-		$lines   = array(
+		$lines = array(
 			/* translators: %s: applicant name. */
 			sprintf( __( 'Name: %s', 'performant-dealer-applications' ), $name ),
 			/* translators: %s: company. */
@@ -60,9 +60,17 @@ final class Mailer {
 			sprintf( __( 'Phone: %s', 'performant-dealer-applications' ), self::line( $application['phone'] ) ),
 			/* translators: %s: the applicant's message. */
 			sprintf( __( 'Message: %s', 'performant-dealer-applications' ), self::text( $application['message'] ) ),
-			'',
+		);
+		foreach ( (array) ( $application['extra'] ?? array() ) as $answer ) {
+			if ( is_array( $answer ) ) {
+				$lines[] = self::line( $answer['label'] ?? '' ) . ': ' . self::text( $answer['value'] ?? '' );
+			}
+		}
+		$lines[] = '';
+		$lines[] = sprintf(
 			/* translators: %s: link to the applications screen. */
-			sprintf( __( 'Review it: %s', 'performant-dealer-applications' ), admin_url( 'admin.php?page=perfda-applications&status=pending' ) ),
+			__( 'Review it: %s', 'performant-dealer-applications' ),
+			admin_url( 'admin.php?page=perfda-applications&status=pending' )
 		);
 		$details = implode( "\n", $lines );
 		$saved   = EmailTemplates::saved( 'owner' );

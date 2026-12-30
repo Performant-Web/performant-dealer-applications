@@ -16,7 +16,7 @@ use Performant\DealerApplications\Settings;
 use Performant\DealerApplications\Submission;
 use WP_UnitTestCase;
 
-// phpcs:disable WordPress.DB.DirectDatabaseQuery -- tests read our own table.
+// phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery -- tests read our own table.
 
 /**
  * Covers the extra column's round trip through Applications.
@@ -285,5 +285,58 @@ class CustomFieldsTest extends WP_UnitTestCase {
 		update_option( CustomFields::OPTION, array( 'f_aaaa1111' => array( 'label' => 'Renamed' ) ) );
 		$row = Applications::get( $this->only_id() );
 		$this->assertSame( 'Trade <b>ref</b>', $row['extra']['f_aaaa1111']['label'] );
+	}
+
+	private function message_cell( array $row ): string {
+		$table = new \Performant\DealerApplications\Admin\ApplicationsTable();
+		$cell  = new \ReflectionMethod( $table, 'column_message' );
+		return (string) $cell->invoke( $table, $row );
+	}
+
+	public function test_message_column_shows_both_answers_escaped(): void {
+		$html = $this->message_cell(
+			array(
+				'message' => 'Hello',
+				'extra'   => array(
+					'f_aaaaaaaa' => array( 'label' => 'VAT <script>', 'value' => "GB1\n<script>x</script>" ),
+					'f_bbbbbbbb' => array( 'label' => 'Website', 'value' => 'a.example' ),
+				),
+			)
+		);
+		$this->assertStringContainsString( '<strong>Website:</strong> a.example', $html );
+		$this->assertStringContainsString( '<strong>VAT &lt;script&gt;:</strong> GB1<br />', $html );
+		$this->assertStringNotContainsString( '<script', $html );
+	}
+
+	public function test_message_column_without_answers_is_unchanged(): void {
+		$this->assertSame( "Hi<br />\nthere", $this->message_cell( array( 'message' => "Hi\nthere", 'extra' => null ) ) );
+	}
+
+	public function test_1000_rows_with_answers_run_at_most_5_queries(): void {
+		global $wpdb;
+		$extra = wp_json_encode( array( 'f_aaaaaaaa' => array( 'label' => 'VAT', 'value' => 'GB1' ) ) );
+		for ( $i = 1; $i <= 1000; $i += 500 ) {
+			$values = array();
+			for ( $j = $i; $j < $i + 500; $j++ ) {
+				$values[] = $wpdb->prepare( '(%s, %s, %s, %s, %s)', "D $j", "d$j@example.com", 'pending', gmdate( 'Y-m-d H:i:s', 1700000000 + $j ), $extra );
+			}
+			$wpdb->query( 'INSERT INTO ' . Lifecycle::table_name() . ' (name, email, status, created_at, extra) VALUES ' . implode( ',', $values ) );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_get_current_user()->add_cap( 'manage_woocommerce' );
+		$ours  = 0;
+		$count = static function ( $sql ) use ( &$ours ) {
+			if ( str_contains( $sql, Lifecycle::table_name() ) ) {
+				++$ours;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $count );
+		ob_start();
+		\Performant\DealerApplications\Admin\ApplicationsScreen::render();
+		$html = (string) ob_get_clean();
+		remove_filter( 'query', $count );
+		$this->assertLessThanOrEqual( 5, $ours );
+		$this->assertStringContainsString( '<strong>VAT:</strong> GB1', $html );
 	}
 }
