@@ -173,9 +173,9 @@ Words used below: an *application* is one stored row, with status `pending`, `ap
    - [x] Given an unknown placeholder or an empty body, then the unknown placeholder is left as typed and an empty body falls back to the default.
    - [x] Given the applicant's name contains placeholder-like text, then it is not expanded a second time, and one applicant's data never reaches another's email (§6 4).
 11. **F11 CSV export (v0.3):** the owner downloads the applications list as a file. Import is not offered.
-   - [ ] Given a user with `manage_woocommerce`, when they choose Export on the list with a status filter, then they download a CSV of the applications in that status (all if none), by `admin-post.php` with a nonce; a user without the capability, or a request without a nonce, is refused.
-   - [ ] Given a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, then it is written with a leading apostrophe so a spreadsheet does not run it as a formula.
-   - [ ] Given 1,000 rows, then the file is written in batches without loading every row at once, and the request makes no outside call (§6 1).
+   - [x] Given a user with `manage_woocommerce`, when they choose Export on the list with a status filter, then they download a CSV of the applications in that status (all if none), by `admin-post.php` with a nonce; a user without the capability, or a request without a nonce, is refused.
+   - [x] Given a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, then it is written with a leading apostrophe so a spreadsheet does not run it as a formula.
+   - [x] Given 1,000 rows, then the file is written in batches without loading every row at once, and the request makes no outside call (§6 1).
 
 ## 9. Design
 

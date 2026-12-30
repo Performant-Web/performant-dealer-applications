@@ -39,6 +39,7 @@ final class Plugin {
 			Approval::register();
 			Admin\ApplicationsScreen::register();
 			Admin\SettingsScreen::register();
+			Admin\CsvExport::register();
 			add_action( 'admin_post_perfda_resend', array( Mailer::class, 'handle_resend' ) );
 		}
 
