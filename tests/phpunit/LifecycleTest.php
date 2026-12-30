@@ -261,6 +261,18 @@ class LifecycleTest extends WP_UnitTestCase {
 			'body'    => '',
 		);
 		add_option( 'perfda_email_templates', array( 'owner' => $template ), '', false );
+		add_option(
+			'perfda_custom_fields',
+			array(
+				'f_abcd1234' => array(
+					'label'     => 'Pets',
+					'required'  => false,
+					'multiline' => false,
+				),
+			),
+			'',
+			false
+		);
 		wp_schedule_event( time() + 3600, 'daily', 'perfda_retention' );
 	}
 
