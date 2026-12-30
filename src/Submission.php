@@ -57,7 +57,7 @@ final class Submission {
 		if ( Applications::is_full() ) {
 			self::answer( $page, array(), $values, $closed );
 		}
-		$id = Applications::insert( $values );
+		$id = Applications::insert( $values + array( 'extra' => CustomFields::answers( $values ) ) );
 		if ( 0 === $id ) {
 			self::answer( $page, array(), $values, $closed );
 		}
@@ -78,10 +78,11 @@ final class Submission {
 	 * @return array<string,string>
 	 */
 	private static function values( array $post ): array {
-		$out = array();
-		foreach ( array_keys( Form::fields() ) as $name ) {
+		$out    = array();
+		$fields = Form::fields();
+		foreach ( array_keys( $fields ) as $name ) {
 			$raw = isset( $post[ $name ] ) && is_string( $post[ $name ] ) ? $post[ $name ] : '';
-			if ( 'message' === $name ) {
+			if ( 'textarea' === $fields[ $name ]['type'] ) {
 				$out[ $name ] = sanitize_textarea_field( $raw );
 			} elseif ( 'email' === $name ) {
 				$out[ $name ] = strtolower( sanitize_email( $raw ) );
@@ -109,12 +110,34 @@ final class Submission {
 			$errors['email'] = __( 'Enter a valid email address.', 'performant-dealer-applications' );
 		}
 		foreach ( Form::fields() as $name => $field ) {
-			if ( isset( $errors[ $name ] ) || mb_strlen( $values[ $name ] ) <= $field['max'] ) {
+			if ( isset( $errors[ $name ] ) ) {
 				continue;
 			}
-			$errors[ $name ] = 'message' === $name
-				? __( 'Keep your message under 2,000 characters.', 'performant-dealer-applications' )
-				: __( 'This is too long.', 'performant-dealer-applications' );
+			if ( str_starts_with( $name, CustomFields::PREFIX ) ) {
+				$errors = self::custom_error( $errors, $name, $field, $values[ $name ] );
+			} elseif ( mb_strlen( $values[ $name ] ) > $field['max'] ) {
+				$errors[ $name ] = 'message' === $name
+					? __( 'Keep your message under 2,000 characters.', 'performant-dealer-applications' )
+					: __( 'This is too long.', 'performant-dealer-applications' );
+			}
+		}
+		return $errors;
+	}
+
+	/**
+	 * Add the error for one owner-defined field, if it has one.
+	 *
+	 * @param array<string,string> $errors Errors so far.
+	 * @param string               $name   Field name.
+	 * @param array<string,mixed>  $field  Definition from Form::fields().
+	 * @param string               $value  Cleaned value.
+	 * @return array<string,string>
+	 */
+	private static function custom_error( array $errors, string $name, array $field, string $value ): array {
+		if ( $field['required'] && '' === $value ) {
+			$errors[ $name ] = __( 'This field is required.', 'performant-dealer-applications' );
+		} elseif ( mb_strlen( $value ) > $field['max'] ) {
+			$errors[ $name ] = __( 'Keep this under 1,000 characters.', 'performant-dealer-applications' );
 		}
 		return $errors;
 	}

@@ -42,7 +42,7 @@ final class Form {
 	 * @return array<string,array{label:string,type:string,required:bool,max:int,autocomplete:string}>
 	 */
 	public static function fields(): array {
-		return array(
+		$fields = array(
 			'name'    => array(
 				'label'        => __( 'Name', 'performant-dealer-applications' ),
 				'type'         => 'text',
@@ -79,6 +79,16 @@ final class Form {
 				'autocomplete' => 'off',
 			),
 		);
+		foreach ( CustomFields::definitions() as $id => $custom ) {
+			$fields[ CustomFields::PREFIX . $id ] = array(
+				'label'        => $custom['label'],
+				'type'         => $custom['multiline'] ? 'textarea' : 'text',
+				'required'     => $custom['required'],
+				'max'          => CustomFields::ANSWER_MAX,
+				'autocomplete' => 'off',
+			);
+		}
+		return $fields;
 	}
 
 	/**
@@ -96,6 +106,7 @@ final class Form {
 	 * @return string Escaped HTML.
 	 */
 	public static function render(): string {
+		wp_prime_option_caches( array( Settings::FORM_KEY, CustomFields::OPTION ) );
 		wp_enqueue_style( self::STYLE, plugins_url( 'assets/form.css', PERFDA_FILE ), array(), PERFDA_VERSION );
 
 		if ( self::is_trade_user() ) {

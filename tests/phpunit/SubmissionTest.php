@@ -10,6 +10,7 @@ namespace Performant\DealerApplications\Tests;
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- tests seed our own table.
 
 use Performant\DealerApplications\Applications;
+use Performant\DealerApplications\CustomFields;
 use Performant\DealerApplications\Lifecycle;
 use Performant\DealerApplications\Settings;
 use Performant\DealerApplications\Submission;
@@ -97,6 +98,14 @@ class SubmissionTest extends WP_UnitTestCase {
 		$data = get_transient( 'perfda_r_' . $q['perfda_r'] );
 		$this->assertIsArray( $data );
 		return $data;
+	}
+
+	private function define_five_fields(): void {
+		$fields = array();
+		for ( $i = 1; $i <= 5; $i++ ) {
+			$fields[ 'f_aaaa000' . $i ] = array( 'label' => "Question {$i}" );
+		}
+		update_option( CustomFields::OPTION, $fields );
 	}
 
 	public function test_valid_post_stores_one_row_fires_action_and_creates_no_user(): void {
@@ -198,6 +207,7 @@ class SubmissionTest extends WP_UnitTestCase {
 	}
 
 	public function test_successful_submission_runs_at_most_four_queries_of_ours(): void {
+		$this->define_five_fields();
 		$table = Lifecycle::table_name();
 		$n     = 0;
 		add_filter(
@@ -214,6 +224,7 @@ class SubmissionTest extends WP_UnitTestCase {
 	}
 
 	public function test_second_applicant_sees_none_of_the_first(): void {
+		$this->define_five_fields();
 		$this->submit(
 			array(
 				'name'    => '',

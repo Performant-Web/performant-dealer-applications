@@ -7,6 +7,7 @@
 
 namespace Performant\DealerApplications\Tests;
 
+use Performant\DealerApplications\CustomFields;
 use Performant\DealerApplications\Form;
 use Performant\DealerApplications\Lifecycle;
 use WP_UnitTestCase;
@@ -30,6 +31,14 @@ class FormTest extends WP_UnitTestCase {
 		parent::tear_down();
 	}
 
+	private function define_five_fields(): void {
+		$fields = array();
+		for ( $i = 1; $i <= 5; $i++ ) {
+			$fields[ 'f_aaaa000' . $i ] = array( 'label' => "Question {$i}" );
+		}
+		update_option( CustomFields::OPTION, $fields );
+	}
+
 	public function test_has_fields_button_and_hidden_inputs_without_nonce(): void {
 		$html = do_shortcode( '[perfda_form]' );
 		foreach ( array( 'Name', 'Company', 'Email', 'Phone', 'Message', 'Apply' ) as $label ) {
@@ -47,6 +56,7 @@ class FormTest extends WP_UnitTestCase {
 	}
 
 	public function test_same_html_for_two_visitors_apart_from_token(): void {
+		$this->define_five_fields();
 		$strip = static fn( string $h ): string => preg_replace( '/name="perfda_t" value="[^"]*"/', '', $h );
 		$a     = $strip( do_shortcode( '[perfda_form]' ) );
 		wp_set_current_user( 0 );
@@ -103,6 +113,7 @@ class FormTest extends WP_UnitTestCase {
 	}
 
 	public function test_form_render_runs_at_most_one_query_of_ours_and_none_when_cached(): void {
+		$this->define_five_fields();
 		$table = Lifecycle::table_name();
 		$n     = 0;
 		$count = static function ( $sql ) use ( &$n, $table ) {
