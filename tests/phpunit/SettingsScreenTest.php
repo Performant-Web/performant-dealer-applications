@@ -252,6 +252,36 @@ class SettingsScreenTest extends WP_UnitTestCase {
 		$this->assertContains( $autoload, array( 'no', 'off', 'auto-off' ) );
 	}
 
+	public function test_the_tab_shows_five_slots_prefilled_and_escaped() {
+		$this->as_admin();
+		SettingsScreen::register();
+		update_option(
+			'perfda_custom_fields',
+			array(
+				array(
+					'id'       => 'f_abcd1234',
+					'label'    => 'A "q" & <i>r</i>',
+					'required' => '1',
+				),
+			)
+		);
+		$html = $this->render_settings_tab();
+		for ( $i = 0; $i < 5; $i++ ) {
+			$this->assertStringContainsString( 'name="perfda_custom_fields[' . $i . '][label]"', $html );
+		}
+		$this->assertStringContainsString( 'name="perfda_custom_fields[0][id]" value="f_abcd1234"', $html );
+		$this->assertStringContainsString( 'value="A &quot;q&quot; &amp; r"', $html );
+		$this->assertStringContainsString( 'Up to 5 extra questions, shown after the message.', $html );
+	}
+
+	public function test_custom_fields_are_registered_and_not_in_rest() {
+		SettingsScreen::register();
+		$registered = get_registered_settings();
+		$this->assertArrayHasKey( 'perfda_custom_fields', $registered );
+		$this->assertSame( SettingsScreen::GROUP, $registered['perfda_custom_fields']['group'] );
+		$this->assertFalse( $registered['perfda_custom_fields']['show_in_rest'] );
+	}
+
 	private function as_admin(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		wp_get_current_user()->add_cap( 'manage_woocommerce' );

@@ -8,6 +8,7 @@
 
 namespace Performant\DealerApplications\Admin;
 
+use Performant\DealerApplications\CustomFields;
 use Performant\DealerApplications\Diagnostics;
 use Performant\DealerApplications\EmailTemplates;
 use Performant\DealerApplications\Roles;
@@ -32,6 +33,7 @@ final class SettingsScreen {
 		add_action( 'admin_init', array( self::class, 'register_settings' ) );
 		add_action( 'admin_post_' . self::RESET_ACTION, array( self::class, 'handle_reset' ) );
 		add_filter( 'pre_update_option_' . EmailTemplates::OPTION, array( self::class, 'keep_templates_off_autoload' ) );
+		add_filter( 'pre_update_option_' . CustomFields::OPTION, array( self::class, 'keep_fields_off_autoload' ) );
 	}
 
 	/**
@@ -64,6 +66,58 @@ final class SettingsScreen {
 				'show_in_rest'      => false,
 			)
 		);
+		register_setting(
+			self::GROUP,
+			CustomFields::OPTION,
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( CustomFields::class, 'sanitize' ),
+				'show_in_rest'      => false,
+			)
+		);
+	}
+
+	/**
+	 * Create the definitions option with autoload off on the first save, as for the templates.
+	 *
+	 * @param mixed $value The sanitised value about to be saved.
+	 * @return mixed The same value.
+	 */
+	public static function keep_fields_off_autoload( $value ) {
+		add_option( CustomFields::OPTION, $value, '', false );
+		return $value;
+	}
+
+	/**
+	 * Five fixed slots for the extra questions, prefilled from the saved definitions.
+	 */
+	private static function custom_fields_rows(): void {
+		$saved = CustomFields::definitions();
+		$ids   = array_keys( $saved );
+		for ( $i = 0; $i < CustomFields::MAX; $i++ ) {
+			$id    = $ids[ $i ] ?? '';
+			$field = $saved[ $id ] ?? array(
+				'label'     => '',
+				'required'  => false,
+				'multiline' => false,
+			);
+			$name  = CustomFields::OPTION . '[' . $i . ']';
+			$input = 'perfda_field_' . $i;
+			$html  = sprintf(
+				'<input type="hidden" name="%1$s[id]" value="%2$s" /><input type="text" class="regular-text" id="%3$s" name="%1$s[label]" value="%4$s" maxlength="%5$d" /> <label><input type="checkbox" name="%1$s[required]" value="1"%6$s /> %7$s</label> <label><input type="checkbox" name="%1$s[multiline]" value="1"%8$s /> %9$s</label>',
+				esc_attr( $name ),
+				esc_attr( (string) $id ),
+				esc_attr( $input ),
+				esc_attr( $field['label'] ),
+				CustomFields::LABEL_MAX,
+				checked( $field['required'], true, false ),
+				esc_html__( 'Required', 'performant-dealer-applications' ),
+				checked( $field['multiline'], true, false ),
+				esc_html__( 'Several lines', 'performant-dealer-applications' )
+			);
+			/* translators: %d: slot number, 1 to 5. */
+			self::row( $input, sprintf( __( 'Question %d', 'performant-dealer-applications' ), $i + 1 ), $html, '' );
+		}
 	}
 
 	/**
@@ -127,6 +181,11 @@ final class SettingsScreen {
 		self::trade_roles_row();
 		self::retention_row();
 		self::keep_data_row();
+		echo '</table>';
+		echo '<h2>' . esc_html__( 'Extra form fields', 'performant-dealer-applications' ) . '</h2>';
+		echo '<p class="description">' . esc_html__( 'Up to 5 extra questions, shown after the message. Answers are plain text, up to 1,000 characters.', 'performant-dealer-applications' ) . '</p>';
+		echo '<table class="form-table" role="presentation">';
+		self::custom_fields_rows();
 		echo '</table>';
 		echo '<h2>' . esc_html__( 'Emails', 'performant-dealer-applications' ) . '</h2><table class="form-table" role="presentation">';
 		foreach ( self::email_kinds() as $kind => $meta ) {
