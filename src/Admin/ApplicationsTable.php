@@ -148,6 +148,23 @@ final class ApplicationsTable extends \WP_List_Table {
 	}
 
 	/**
+	 * The Export CSV button, above the list, for the status being shown.
+	 *
+	 * @param string $which top or bottom.
+	 */
+	protected function extra_tablenav( $which ): void {
+		if ( 'top' !== $which ) {
+			return;
+		}
+		$args = array( 'action' => CsvExport::ACTION );
+		if ( '' !== self::current_status() ) {
+			$args['status'] = self::current_status();
+		}
+		$url = wp_nonce_url( add_query_arg( $args, admin_url( 'admin-post.php' ) ), CsvExport::ACTION );
+		echo '<div class="alignleft actions"><a href="' . esc_url( $url ) . '" class="button">' . esc_html__( 'Export CSV', 'performant-dealer-applications' ) . '</a></div>';
+	}
+
+	/**
 	 * Text when there is nothing to list.
 	 */
 	public function no_items(): void {

@@ -210,4 +210,16 @@ class ApplicationsTest extends WP_UnitTestCase {
 		$this->assertFalse( Applications::revert_to_pending( 1 ) );
 		Applications::set_mail_status( 1, 'sent' );
 	}
+
+	public function test_batch_after_returns_rows_after_id_in_order_by_status(): void {
+		$this->seed( 3, 'pending' );
+		$this->seed( 2, 'declined' );
+		$all = Applications::batch_after( null, 0, 10 );
+		$this->assertCount( 5, $all );
+		$ids = array_column( $all, 'id' );
+		$this->assertSame( $ids, array_values( array_unique( $ids ) ) );
+		$this->assertSame( array_slice( $ids, 2, 2 ), array_column( Applications::batch_after( null, $ids[1], 2 ), 'id' ) );
+		$declined = Applications::batch_after( 'declined', $ids[0], 10 );
+		$this->assertSame( array( $ids[3], $ids[4] ), array_column( $declined, 'id' ) );
+	}
 }

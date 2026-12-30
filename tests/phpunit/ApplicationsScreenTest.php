@@ -451,4 +451,14 @@ class ApplicationsScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 'customer', $options->item( 1 )->getAttribute( 'value' ) );
 		$this->assertSame( 0, $xpath->query( '//select[@name="perfda_role"]/option[@selected]' )->length );
 	}
+
+	public function test_export_button_carries_status_and_nonce(): void {
+		$this->seed( 1 );
+		$this->as_role( 'shop_manager' );
+		$_GET['status'] = 'pending';
+		$html           = html_entity_decode( $this->render() );
+		$this->assertStringContainsString( 'Export CSV', $html );
+		$this->assertSame( 1, preg_match( '/action=perfda_export&status=pending&_wpnonce=(\w+)/', $html, $m ) );
+		$this->assertSame( 1, wp_verify_nonce( $m[1], 'perfda_export' ) );
+	}
 }

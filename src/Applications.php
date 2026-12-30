@@ -172,6 +172,31 @@ final class Applications {
 	}
 
 	/**
+	 * Up to $limit rows with an id above $after, oldest id first (the CSV export, F11).
+	 *
+	 * @param string|null $status   pending, approved, declined, or null for all.
+	 * @param int         $after_id Last id already read.
+	 * @param int         $limit    Most rows.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function batch_after( ?string $status, int $after_id, int $limit ): array {
+		global $wpdb;
+		$table = Lifecycle::table_name();
+		$limit = max( 1, $limit );
+		$rows  = self::quietly(
+			function () use ( $wpdb, $status, $after_id, $table, $limit ) {
+				if ( null === $status ) {
+					$sql = $wpdb->prepare( 'SELECT * FROM %i WHERE id > %d ORDER BY id ASC LIMIT %d', $table, $after_id, $limit );
+				} else {
+					$sql = $wpdb->prepare( 'SELECT * FROM %i WHERE id > %d AND status = %s ORDER BY id ASC LIMIT %d', $table, $after_id, $status, $limit );
+				}
+				return $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared in both branches above.
+			}
+		);
+		return is_array( $rows ) ? array_map( array( self::class, 'cast' ), $rows ) : array();
+	}
+
+	/**
 	 * Row counts by status, in one query.
 	 *
 	 * @return array{all:int,pending:int,approved:int,declined:int}
