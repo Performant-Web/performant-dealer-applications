@@ -16,7 +16,9 @@ const ADMIN_POST: string[] = [
 	'admin_post_perfda_approve',
 	'admin_post_perfda_decline',
 	'admin_post_perfda_delete',
+	'admin_post_perfda_export', // CSV download, #116.
 	'admin_post_perfda_resend',
+	'admin_post_perfda_reset_email', // Reset one email to its default, #115.
 ];
 
 type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string };
