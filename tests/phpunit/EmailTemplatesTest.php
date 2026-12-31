@@ -167,6 +167,68 @@ class EmailTemplatesTest extends WP_UnitTestCase {
 		$this->assertStringStartsWith( 'Name: Ann Lee', $this->mails[0]['message'] );
 	}
 
+	/**
+	 * One saved part and one empty part, for each kind. The empty part must use the built-in text.
+	 *
+	 * @return array<string,array{string,string,string,string,string}>
+	 */
+	public static function one_saved_part_cases(): array {
+		return array(
+			'owner: subject saved, body built in'    => array( 'owner', '{company} applied at {site}', '', 'Lee Ltd applied at Tile & Co', 'Name: Ann Lee' ),
+			'owner: body saved, subject built in'    => array( 'owner', '', 'Hi, {name} wrote.', 'New dealer application: Ann Lee (from Lee Ltd)', "Hi, Ann Lee wrote.\n\nName: Ann Lee" ),
+			'approved: subject saved, body built in' => array( 'approved', 'Welcome {name}', '', 'Welcome Ann Lee', "Hello Ann Lee,\n\nYour application for a trade account at Tile & Co is approved. You can log in at " ),
+			'approved: body saved, subject built in' => array( 'approved', '', 'Welcome to {site}, {name}.', 'Your dealer application at Tile & Co is approved', "Welcome to Tile & Co, Ann Lee.\n\nYou can log in at " ),
+			'declined: subject saved, body built in' => array( 'declined', 'Re: {name}', '', 'Re: Ann Lee', "Hello Ann Lee,\n\nThank you for applying for a trade account at Tile & Co. We are not able to approve it.\n\nKind regards,\nTile & Co" ),
+			'declined: body saved, subject built in' => array( 'declined', '', 'Sorry {name}.', 'Your dealer application at Tile & Co', 'Sorry Ann Lee.' ),
+		);
+	}
+
+	/**
+	 * A saved subject with an empty body, or a saved body with an empty subject, falls back per part.
+	 *
+	 * @dataProvider one_saved_part_cases
+	 *
+	 * @param string $kind             owner, approved or declined.
+	 * @param string $subject          Saved subject ('' for built-in).
+	 * @param string $body             Saved body ('' for built-in).
+	 * @param string $expected_subject Subject the email must have.
+	 * @param string $expected_start   Start of the body the email must have.
+	 */
+	public function test_one_saved_part_falls_back_to_the_built_in_for_the_other( string $kind, string $subject, string $body, string $expected_subject, string $expected_start ): void {
+		$this->save( $kind, $subject, $body );
+		$id = $this->application();
+		if ( 'owner' === $kind ) {
+			do_action( 'perfda_application_created', $id );
+			$to = 'owner@example.com';
+		} elseif ( 'approved' === $kind ) {
+			$this->assertTrue( Approval::approve( $id, self::TRADE )['ok'] );
+			$to = 'ann@example.com';
+		} else {
+			Approval::decline( $id, '' );
+			$to = 'ann@example.com';
+		}
+
+		$mail = $this->mail_with_subject( $to, $expected_subject );
+		$this->assertNotNull( $mail, 'No email to ' . $to . ' with subject "' . $expected_subject . '".' );
+		$this->assertStringStartsWith( $expected_start, $mail['message'] );
+	}
+
+	/**
+	 * The first captured email to an address with this exact subject, or null.
+	 *
+	 * @param string $to      Recipient address.
+	 * @param string $subject Exact subject.
+	 * @return array<string,mixed>|null
+	 */
+	private function mail_with_subject( string $to, string $subject ): ?array {
+		foreach ( $this->mails as $mail ) {
+			if ( $to === $mail['to'] && $subject === $mail['subject'] ) {
+				return $mail;
+			}
+		}
+		return null;
+	}
+
 	public function test_sanitize_bounds_drops_and_resets_defaults(): void {
 		$clean = EmailTemplates::sanitize(
 			array(
