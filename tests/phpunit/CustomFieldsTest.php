@@ -288,6 +288,73 @@ class CustomFieldsTest extends WP_UnitTestCase {
 		$this->assertSame( 'Trade <b>ref</b>', $row['extra']['f_aaaa1111']['label'] );
 	}
 
+	public function test_with_no_fields_defined_the_form_is_the_five_standard_fields_and_no_custom_input(): void {
+		delete_option( CustomFields::OPTION );
+		$this->assertSame( array( 'name', 'company', 'email', 'phone', 'message' ), array_keys( Form::fields() ) );
+		$this->assertStringNotContainsString( 'x_', Form::render() );
+	}
+
+	public function test_an_answer_of_exactly_1000_characters_is_stored(): void {
+		$this->define_fields();
+		$answer = str_repeat( 'é', 1000 );
+		$this->submit( array( 'x_f_aaaa1111' => $answer ) );
+		$this->assertSame( $answer, Applications::get( $this->only_id() )['extra']['f_aaaa1111']['value'] );
+	}
+
+	public function test_several_lines_answer_of_1001_characters_is_refused_and_1000_keeps_its_newlines(): void {
+		$this->define_fields();
+		$long   = str_repeat( 'é', 500 ) . "\n" . str_repeat( 'é', 500 ); // 1,001 characters.
+		$result = $this->result( $this->submit( array( 'x_f_aaaa1111' => 'R-1', 'x_f_bbbb2222' => $long ) ) );
+		$this->assertSame( 'Keep this under 1,000 characters.', $result['errors']['x_f_bbbb2222'] );
+		$this->assertSame( 0, $this->count_rows() );
+
+		$exact = str_repeat( 'é', 499 ) . "\n" . str_repeat( 'é', 500 ); // 1,000 characters.
+		$this->submit( array( 'x_f_aaaa1111' => 'R-1', 'x_f_bbbb2222' => $exact ) );
+		$this->assertSame( $exact, Applications::get( $this->only_id() )['extra']['f_bbbb2222']['value'] );
+	}
+
+	public function test_required_answer_of_only_spaces_is_refused_as_empty(): void {
+		$this->define_fields();
+		$result = $this->result( $this->submit( array( 'x_f_aaaa1111' => " \t   " ) ) );
+		$this->assertSame( 'This field is required.', $result['errors']['x_f_aaaa1111'] );
+		$this->assertSame( 0, $this->count_rows() );
+	}
+
+	/**
+	 * WordPress core (wp_prime_option_caches(), option.php, since 6.4) selects the missing options by name
+	 * in one query with no autoload condition, so a non-autoloaded option is primed too.
+	 */
+	public function test_form_render_reads_both_options_in_one_query_when_neither_is_cached(): void {
+		global $wpdb;
+		$this->define_fields();
+		$fields = get_option( CustomFields::OPTION );
+		delete_option( CustomFields::OPTION );
+		add_option( CustomFields::OPTION, $fields, '', false );
+		$this->assertContains( $wpdb->get_var( $wpdb->prepare( 'SELECT autoload FROM %i WHERE option_name = %s', $wpdb->options, CustomFields::OPTION ) ), array( 'no', 'off', 'auto-off' ) );
+		delete_option( Settings::FORM_KEY );
+		add_option( Settings::FORM_KEY, 'test-key', '', false ); // Autoloaded options sit in alloptions and are not primed.
+
+		wp_cache_delete( CustomFields::OPTION, 'options' );
+		wp_cache_delete( Settings::FORM_KEY, 'options' );
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+
+		$naming = array();
+		$count  = static function ( $sql ) use ( &$naming ) {
+			if ( str_contains( $sql, CustomFields::OPTION ) || str_contains( $sql, Settings::FORM_KEY ) ) {
+				$naming[] = $sql;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $count );
+		Form::render();
+		remove_filter( 'query', $count );
+
+		$this->assertCount( 1, $naming );
+		$this->assertStringContainsString( CustomFields::OPTION, $naming[0] );
+		$this->assertStringContainsString( Settings::FORM_KEY, $naming[0] );
+	}
+
 	private function message_cell( array $row ): string {
 		$table = new \Performant\DealerApplications\Admin\ApplicationsTable();
 		$cell  = new \ReflectionMethod( $table, 'column_message' );
