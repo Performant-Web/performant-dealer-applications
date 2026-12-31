@@ -31,13 +31,22 @@ final class CsvExport {
 	}
 
 	/**
-	 * Check the request, send the headers and write the file.
+	 * The admin-post hook: serve the request, then end the request so WordPress writes nothing more.
 	 */
 	public static function handle(): void {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- verified just below.
-		$nonce  = isset( $_GET['_wpnonce'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['_wpnonce'] ) ) : '';
-		$status = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( (string) $_GET['status'] ) ) : '';
-		// phpcs:enable
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the nonce is verified in serve().
+		self::serve( $_GET );
+		exit;
+	}
+
+	/**
+	 * Check the request, send the headers, write the file and log the count. Returns the rows written.
+	 *
+	 * @param array<string,mixed> $query The request's query arguments: _wpnonce and status.
+	 */
+	public static function serve( array $query ): int {
+		$nonce  = isset( $query['_wpnonce'] ) ? sanitize_text_field( wp_unslash( (string) $query['_wpnonce'] ) ) : '';
+		$status = isset( $query['status'] ) ? sanitize_key( wp_unslash( (string) $query['status'] ) ) : '';
 		if ( ! wp_verify_nonce( $nonce, self::ACTION ) || ! current_user_can( Settings::capability() ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-dealer-applications' ), '', array( 'response' => 403 ) );
 		}
@@ -54,7 +63,7 @@ final class CsvExport {
 		$count = self::write( $out, $status );
 		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 		EventLog::add( 'csv_export', array( 'count' => $count ) );
-		exit;
+		return $count;
 	}
 
 	/**
