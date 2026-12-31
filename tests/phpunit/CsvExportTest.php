@@ -1,6 +1,6 @@
 <?php
 /**
- * Admin\CsvExport: permissions, status filter, formula guard, batches (SPEC §9, F11).
+ * Admin\CsvExport: permissions, status filter, formula guard, batches, the success path (SPEC §9, F11).
  *
  * @package Performant\DealerApplications
  */
@@ -11,6 +11,7 @@ namespace Performant\DealerApplications\Tests;
 
 use Performant\DealerApplications\Admin\CsvExport;
 use Performant\DealerApplications\Applications;
+use Performant\DealerApplications\EventLog;
 use Performant\DealerApplications\Lifecycle;
 use WP_UnitTestCase;
 
@@ -100,7 +101,7 @@ class CsvExportTest extends WP_UnitTestCase {
 		$this->as_role( 'shop_manager' );
 		ob_start();
 		try {
-			CsvExport::handle();
+			CsvExport::serve( array() );
 			$this->fail( 'no die' );
 		} catch ( \RuntimeException $e ) {
 			$this->assertSame( 'die:403', $e->getMessage() );
@@ -108,15 +109,65 @@ class CsvExportTest extends WP_UnitTestCase {
 		$this->assertSame( '', ob_get_clean() );
 
 		$this->as_role( 'subscriber' );
-		$_GET['_wpnonce'] = wp_create_nonce( 'perfda_export' );
+		$query = array( '_wpnonce' => wp_create_nonce( CsvExport::ACTION ) );
 		ob_start();
 		try {
-			CsvExport::handle();
+			CsvExport::serve( $query );
 			$this->fail( 'no die' );
 		} catch ( \RuntimeException $e ) {
 			$this->assertSame( 'die:403', $e->getMessage() );
 		}
 		$this->assertSame( '', ob_get_clean() );
+	}
+
+	public function test_serve_as_shop_manager_writes_the_status_view_and_logs_the_count(): void {
+		$this->seed( 2, 'pending' );
+		$this->seed( 1, 'approved' );
+		$this->as_role( 'shop_manager' );
+		$query = array(
+			'_wpnonce' => wp_create_nonce( CsvExport::ACTION ),
+			'status'   => 'pending',
+		);
+		delete_option( EventLog::OPTION );
+
+		ob_start();
+		$count = $this->serve_without_header_warning( $query );
+		$text  = (string) ob_get_clean();
+
+		$this->assertSame( 2, $count );
+		$this->assertStringStartsWith( "\xEF\xBB\xBFID,Status,Name", $text );
+		$rows = $this->parse( $text );
+		$this->assertCount( 3, $rows );
+		$this->assertSame( array( 'pending', 'pending' ), array( $rows[1][1], $rows[2][1] ) );
+
+		EventLog::flush();
+		$logged = array_values( array_filter( EventLog::all(), static fn( $entry ) => 'csv_export' === $entry[1] ) );
+		$this->assertCount( 1, $logged );
+		$this->assertSame( array( 'count' => 2 ), $logged[0][2] );
+	}
+
+	/**
+	 * Run serve(). The test bootstrap has already written output, so header() can only warn
+	 * "headers already sent"; that warning is ignored here and every other warning still reaches PHPUnit.
+	 *
+	 * @param array<string,mixed> $query Query arguments.
+	 */
+	private function serve_without_header_warning( array $query ): int {
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- scoped to this call and restored in finally.
+		$previous = set_error_handler(
+			static function ( int $no, string $message, string $file, int $line ) use ( &$previous ): bool {
+				if ( str_contains( $message, 'headers already sent' ) ) {
+					return true;
+				}
+				return null === $previous ? false : (bool) $previous( $no, $message, $file, $line );
+			},
+			E_WARNING
+		);
+		try {
+			return CsvExport::serve( $query );
+		} finally {
+			restore_error_handler();
+		}
 	}
 
 	public function test_status_filter_order_header_and_bom(): void {
@@ -179,7 +230,8 @@ class CsvExportTest extends WP_UnitTestCase {
 		);
 		$h = fopen( 'php://memory', 'w+' );
 		$this->assertSame( 1000, CsvExport::write( $h, null ) );
-		$this->assertLessThanOrEqual( 6, $ours );
+		// 1,000 rows in batches of 200: five full batches, then one empty read that ends the loop.
+		$this->assertSame( 6, $ours );
 		$this->assertSame( 0, $out );
 	}
 }
