@@ -262,7 +262,7 @@ class PrivacyTest extends WP_UnitTestCase {
 		set_current_screen( 'dashboard' );
 		$wp_actions['admin_init'] = 1; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- wp_add_privacy_policy_content() refuses to run before admin_init.
 		$policy_class             = new \ReflectionClass( 'WP_Privacy_Policy_Content' );
-		$policy_class->getProperty( 'policy_content' )->setValue( null, array() );
+		perfda_accessible( $policy_class->getProperty( 'policy_content' ) )->setValue( null, array() );
 		wp_cache_delete( Settings::RETENTION_DAYS, 'options' );
 		$before = $wpdb->num_queries;
 		Privacy::add_policy_text();

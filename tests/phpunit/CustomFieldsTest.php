@@ -357,7 +357,7 @@ class CustomFieldsTest extends WP_UnitTestCase {
 
 	private function message_cell( array $row ): string {
 		$table = new \Performant\DealerApplications\Admin\ApplicationsTable();
-		$cell  = new \ReflectionMethod( $table, 'column_message' );
+		$cell  = perfda_accessible( new \ReflectionMethod( $table, 'column_message' ) );
 		return (string) $cell->invoke( $table, $row );
 	}
 
